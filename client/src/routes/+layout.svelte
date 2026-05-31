@@ -34,7 +34,7 @@
 		<div
 			class="absolute flex w-full justify-between bg-linear-to-b from-background via-gray-200 to-gray-300 p-2 pt-44 *:text-[9px] *:text-muted-foreground md:*:text-[11px]"
 		>
-			<span class="">Version 1.3</span>
+			<span class="">Version 1.6</span>
 			<p class="">
 				&copy; {currentYear} Created by
 				<a href="https://www.zilka-tomas.com/" target="_blank" class="underline hover:text-black"
