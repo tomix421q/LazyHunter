@@ -32,6 +32,10 @@
 	}
 
 	$effect(() => {
+		const currentCategoryParam = page.url.searchParams.get('category');
+		selected = currentCategoryParam ? currentCategoryParam.split(',') : [];
+	});
+	$effect(() => {
 		globalStatesStore.selectedCategoriesStore = selected;
 	});
 
@@ -91,7 +95,7 @@
 		<Button
 			variant="destructive"
 			size="icon"
-			class='stroke-1'
+			class="stroke-1"
 			onclick={() => {
 				selected = [];
 				applyFilter();
