@@ -73,7 +73,7 @@
 	<!-- MOBILE -->
 	<div class="flex gap-2 lg:hidden">
 		<a href="/user" class={` ${style_active('/user')}`}
-			><Button title="Uzivatel" variant="ghost" size="icon" class="size-12">
+			><Button title="Uzivatel" variant="ghost" size="icon" class="size-12 ">
 				{#if $session.data?.user}
 					<UserCheck class="size-8 stroke-primary stroke-3" />
 				{:else}
@@ -87,7 +87,7 @@
 			class="size-12"
 			onclick={() => {
 				isActiveMobileMenu = !isActiveMobileMenu;
-			}}><Menu class="size-full p-2" /></Button
+			}}><Menu class="size-full stroke-3 p-1.5" /></Button
 		>
 	</div>
 	{#if isActiveMobileMenu}
@@ -115,13 +115,13 @@
 						isActiveMobileMenu = false;
 						window.scrollTo(0, 0);
 					}}
-					class="mr-2"><X class="size-full" /></Button
+					class="mr-2"><X class="size-full " /></Button
 				>
 			</header>
 			<section class="mt-3 px-2">
 				<h1 class="text-start text-xl font-semibold">Menu</h1>
 				<Separator class="bg-chart-5" />
-				<div class="mt-12 flex flex-col gap-4 text-3xl font-extrabold text-primary">
+				<div class="textMist mt-12 flex flex-col gap-4 text-3xl font-extrabold text-primary">
 					<a href="/" class={``}>Domov</a>
 					<a href="/allshops/all" class={``}>Obchody</a>
 					<a href="/lists" class={``}>Moje zoznamy</a>

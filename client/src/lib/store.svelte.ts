@@ -1,3 +1,7 @@
+export const globalStatesStore = $state({
+	isCategoryFilterOpen: false,
+	selectedCategoriesStore: [] as String[]
+});
 class OpenListManager {
 	activeId = $state<number | null>(null);
 
@@ -15,17 +19,28 @@ class OpenListManager {
 }
 
 class ProductsListsStore {
-	items = $state<any['items']>([]);
+	items = $state<any[]>([]);
 	isLoading = $state(false);
-
 	totalCount = $derived(this.items.length);
+
+	private getUniqueItems(array: any[]) {
+		const seen = new Set();
+		return array.filter((item) => {
+			if (!item || item.id) return true;
+
+			const duplicate = seen.has(item.id);
+			seen.add(item.id);
+			return !duplicate;
+		});
+	}
 
 	setItems(newItems: any['items']) {
 		this.items = newItems;
 	}
 
-	addItems(newItems: any['items']) {
-		this.items = [...this.items, ...newItems];
+	addItems(newItems: any[]) {
+		const combined = [...this.items, ...newItems];
+		this.items = this.getUniqueItems(combined);
 	}
 }
 

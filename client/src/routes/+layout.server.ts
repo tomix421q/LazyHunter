@@ -26,7 +26,6 @@ export const load = (async ({ request, fetch, depends }) => {
 		const result = await res.json();
 		if (!result.ok) throw new Error(result.error || 'Chyba dát');
 		const mergedUserList = result.data.flatMap((list: any) => list.items);
-
 		return mergedUserList;
 	});
 

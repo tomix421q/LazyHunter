@@ -1,8 +1,7 @@
 <script lang="ts">
 	import { PUBLIC_API_URL } from '$env/static/public';
 	import Button from '../ui/button/button.svelte';
-	import { menuManager } from '$lib/store.svelte';
-	import { fly } from 'svelte/transition';
+	import { listProductStore, menuManager } from '$lib/store.svelte';
 	import { enhance } from '$app/forms';
 	import { toast } from 'svelte-sonner';
 	import type { ListItemInfo } from '../../../routes/allshops/[shop]/+page.svelte';
@@ -14,16 +13,19 @@
 
 	type ProductType = components['schemas']['Product'];
 
-	let { item, inLists }: { item: ProductType; inLists: Set<ListItemInfo> } = $props();
+	let {
+		item,
+		isInList: initialInList
+	}: { item: ProductType; isInList: { productPriceId: number; id: string } | undefined } = $props();
 
 	const session = authClient.useSession();
 
-	let idProductIdListProduct = $state<string | null>();
 	let productImage = $state('/noImg.png');
 	let isSaving = $state(false);
+	let initialActiveListId = $derived<string | undefined>(initialInList?.id);
+
+	// not used
 	let choosedList = $state<Extract<ListType, 'shoppingList' | 'aiList'>>('shoppingList');
-	let shoppingListData = $derived([...inLists].find((l) => l.type === 'shoppingList'));
-	let aiListData = $derived([...inLists].find((l) => l.type === 'aiList'));
 
 	function handleImageError() {
 		productImage = '/noImg.png';
@@ -56,9 +58,10 @@
 
 	$effect(() => {
 		productImage = item.linkToPhoto ? `${PUBLIC_API_URL}${item.linkToPhoto}` : '/noImg.png';
+		// initialActiveListId = initialInList?.id;
 	});
 
-	// $inspect(shoppingListData);
+	// $inspect(initialActiveListId);
 </script>
 
 <main
@@ -67,64 +70,61 @@
 	<!-- Action button -->
 	<form
 		method="POST"
-		use:enhance={() => {
+		use:enhance={({ formData }) => {
 			isSaving = true;
+			const targetId = initialActiveListId ? initialActiveListId : item.id.toString();
+			formData.set('productId', targetId);
+			formData.set('listType', choosedList);
+
 			return async ({ update, result }) => {
 				isSaving = false;
 				if (result.type === 'success') {
-					menuManager.closeAll();
-					toast(result.data?.message as string);
-					await invalidate('app:user-lists');
-					// console.log(result.data?.message);
+					if (initialActiveListId) {
+						const updatedItems = listProductStore.items.filter(
+							(i: any) => Number(i.productPriceId) !== item.id
+						);
+						listProductStore.setItems(updatedItems);
+						initialActiveListId = undefined;
+					} else {
+						listProductStore.setItems([...listProductStore.items, result.data!.item]);
+						initialActiveListId = (result.data as any).item.id;
+					}
+					toast.success(result.data?.message as string);
+					// invalidate('app:user-lists');
 				} else if (result.type === 'failure') {
-					if (result.status === 409) {
-						toast(result.data?.message as string);
-					} else {
-						toast(result.data?.message as string);
-					}
+					toast.error((result.data?.message as string) || 'Chyba servera');
+				} else if (result.type === 'redirect') {
+					toast.warning('Neautorizovaný uživatel ⚙️');
+					goto('/user');
 				} else {
-					if (result.type === 'redirect') {
-						toast('Neautorizovaný uživatel ⚙️');
-						goto('/user');
-					} else {
-						toast('Ups, niečo zlyhalo.');
-					}
+					toast('Ups, niečo zlyhalo.');
 				}
+				menuManager.closeAll();
 				await update({ reset: false });
 			};
 		}}
 		class="absolute top-1.5 left-1.5 z-50 **:stroke-3 **:transition-all **:duration-150 **:ease-in *:hover:bg-gray-900"
 	>
-		<input type="hidden" name="productId" value={idProductIdListProduct} />
-		<input type="hidden" name="listType" value={choosedList} />
-
 		<Button
 			type="submit"
 			size="icon"
 			variant="secondary"
 			title="Pridat do zoznamu"
 			class="*:size-5!"
-			formaction={shoppingListData ? '?/removeProduct' : '?/addToList'}
+			formaction={initialActiveListId !== undefined ? '?/removeProduct' : '?/addToList'}
 			onclick={() => {
 				choosedList = 'shoppingList';
-				if (shoppingListData) {
-					idProductIdListProduct = shoppingListData.id;
-				} else {
-					idProductIdListProduct = item.id.toString();
-				}
 			}}
 			disabled={isSaving}
 		>
-			{#if isSaving}
-				<!-- <Loader class="animate-spin" /> -->
-				<Heart class="stroke-destructive" />
-			{:else if shoppingListData?.id}
-				<Heart class="fill-destructive stroke-destructive" />
+			{#if initialActiveListId}
+				<Heart class="fill-destructive stroke-destructive {isSaving ? 'animate-pulse' : ''}" />
 			{:else}
-				<Heart class="stroke-destructive" />
+				<Heart class="stroke-destructive {isSaving ? 'animate-pulse' : ''}" />
 			{/if}
 		</Button>
 	</form>
+
 	<!--  -->
 	<!-- Picture zone -->
 	<div
@@ -196,104 +196,3 @@
 		</span>
 	</article>
 </main>
-
-<!-- not used -->
-{#snippet addListMenu(productId: number)}
-	<article
-		transition:fly={{ x: -300, duration: 600 }}
-		class={`absolute top-0 left-0 z-40 h-full w-[50%]  bg-chart-2 p-2`}
-	>
-		<p class="mt-10 mb-4 text-center text-xs font-bold uppercase lg:text-sm">
-			Pridat/Odstraňit zo zoznamu
-		</p>
-		<form
-			method="POST"
-			use:enhance={() => {
-				isSaving = true;
-				return async ({ update, result }) => {
-					isSaving = false;
-					if (result.type === 'success') {
-						menuManager.closeAll();
-						toast(result.data?.message as string);
-						// console.log(result.data?.message);
-					} else if (result.type === 'failure') {
-						if (result.status === 409) {
-							toast(result.data?.message as string);
-						} else {
-							toast(result.data?.message as string);
-						}
-					} else {
-						console.error('Ups, niečo zlyhalo.');
-						toast('Ups, niečo zlyhalo.');
-					}
-
-					await update({ reset: false });
-				};
-			}}
-		>
-			<input type="hidden" name="productId" value={idProductIdListProduct} />
-			<input type="hidden" name="listType" value={choosedList} />
-
-			<div class="flex flex-col gap-2 *:text-xs lg:*:text-sm">
-				{#if shoppingListData}
-					<Button
-						type="submit"
-						formaction="?/removeProduct"
-						onclick={() => {
-							choosedList = 'shoppingList';
-							idProductIdListProduct = shoppingListData.id;
-						}}
-						variant="destructive"
-						disabled={isSaving}
-					>
-						{isSaving ? 'Odstraňujem...' : 'Vymazať z Položky v akcii'}
-					</Button>
-				{:else}
-					<Button
-						type="submit"
-						formaction="?/addToList"
-						variant="secondary"
-						onclick={() => {
-							choosedList = 'shoppingList';
-							idProductIdListProduct = productId.toString();
-						}}
-						disabled={isSaving}
-						class=""
-					>
-						{isSaving ? 'Pridávam...' : 'Pridat do položky v akcii'}
-					</Button>
-				{/if}
-
-				<!-- {#if aiListData}
-					<Button
-						type="submit"
-						formaction="?/removeProduct"
-						onclick={() => {
-							choosedList = 'aiList';
-							idProductIdListProduct = aiListData.id;
-						}}
-						variant="destructive"
-						disabled={isSaving}
-						class=""
-					>
-						{isSaving ? 'Odstraňujem...' : 'Vymazať z AI Asistent'}
-					</Button>
-				{:else}
-					<Button
-						type="submit"
-						formaction="?/addToList"
-						variant="secondary"
-						onclick={() => {
-							choosedList = 'aiList';
-							idProductIdListProduct = productId.toString();
-						}}
-						disabled={isSaving}
-						class=""
-					>
-						{isSaving ? 'Pridávam...' : 'Pridat do AI Asistent'}
-					</Button>
-				{/if} -->
-			</div>
-		</form>
-	</article>
-{/snippet}

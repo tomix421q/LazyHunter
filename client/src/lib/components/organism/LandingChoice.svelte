@@ -1,10 +1,11 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
-	import { navigating, page } from '$app/state';
+	import { page } from '$app/state';
 	import { Search, X } from '@lucide/svelte';
 	import Button from '../ui/button/button.svelte';
 	import Input from '../ui/input/input.svelte';
 	import { fade } from 'svelte/transition';
+	import Categories from '../molecules/Categories.svelte';
 
 	let { stores } = $props();
 
@@ -31,6 +32,9 @@
 	function handleSearch(e: SubmitEvent) {
 		e.preventDefault();
 		updateSearch(searchValue);
+		if (document.activeElement instanceof HTMLElement) {
+			document.activeElement.blur();
+		}
 	}
 
 	function cleanSearch() {
@@ -39,7 +43,7 @@
 	}
 
 	const imgCard_style =
-		'size-[80px] bg-gray-100 object-contain duration-100 ease-out hover:scale-[110%] hover:shadow-lg lg:size-[120px] rounded-lg';
+		'w-[75px] h-full bg-gray-100 object-contain transition-all duration-200 ease-out hover:scale-[105%] hover:shadow-lg lg:size-[120px] rounded-lg';
 
 	// $inspect(isNavigating);
 </script>
@@ -52,7 +56,7 @@
 	>
 		<!-- All btn -->
 		<Button
-			class={`relative flex h-auto flex-col overflow-hidden max-sm:p-2 ${pathName === 'all' ? 'underline decoration-dashed decoration-[3px] underline-offset-6' : ''}`}
+			class={`relative flex h-auto flex-col overflow-hidden max-sm:p-2 ${pathName === 'all' ? 'bg-gradient-to-br from-chart-2/90 to-chart-2/30' : ''}`}
 			href={`/allshops/all${searchValue ? '?search=' + searchValue : ''}`}
 			variant="link"
 		>
@@ -62,7 +66,7 @@
 		{#each stores as store}
 			{@const storeCapitalize : string = store.charAt(0) + store.slice(1).toLowerCase()}
 			<Button
-				class={`relative flex h-auto flex-col overflow-hidden max-sm:p-2  ${pathName === store ? 'underline decoration-dashed decoration-[3px] underline-offset-6' : ''}`}
+				class={`relative flex h-auto flex-col overflow-hidden p-2  ${pathName === store ? 'bg-gradient-to-br from-chart-2/90 to-chart-2/30' : ''}`}
 				href={`/allshops/${store}${searchValue ? '?search=' + searchValue : ''}`}
 				variant="link"
 			>
@@ -76,12 +80,12 @@
 	<!-- Search Input -->
 	<form
 		onsubmit={handleSearch}
-		class="mx-auto mb-6 flex w-full justify-center gap-1.5 px-4 lg:w-5xl"
+		class="mx-auto mb-2 flex w-full justify-center gap-1.5 px-4 lg:w-5xl"
 	>
 		<!-- Input Text -->
 		<div class="relative w-full md:w-lg">
 			<Input
-				type="text"
+				type="search"
 				placeholder="Vyhľadaj produkt..."
 				bind:value={searchValue}
 				class="inputNormalize2"

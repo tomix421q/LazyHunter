@@ -13,11 +13,10 @@ type ProductsControllerType = {
 export const productsController: ProductsControllerType = {
   get_active_products: async (c) => {
     try {
-      const { page, limit, search, store } = c.req.valid('query')
+      const { page, limit, search, store, category } = c.req.valid('query')
       const skip = (page - 1) * limit
       const now = new Date()
       now.setHours(0, 0, 0, 0)
-
       const whereParam: ProductPriceWhereInput = {
         validUntil: {
           gte: now,
@@ -28,6 +27,11 @@ export const productsController: ProductsControllerType = {
         whereParam.searchName = {
           contains: cleanSearch,
           mode: 'insensitive',
+        }
+      }
+      if (category && category.length > 0) {
+        whereParam.category = {
+          in: category,
         }
       }
       if (store !== undefined) {

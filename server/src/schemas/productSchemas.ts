@@ -1,11 +1,22 @@
 import { z } from '@hono/zod-openapi'
 import { SHOPNAME } from '../../prisma/generated/prisma/enums'
+import { CategorySchema } from '../../prisma/generated/zod'
 
 export const ProductQuerySchema = z.object({
   page: z.string().optional().transform(Number).default(1),
   limit: z.string().optional().transform(Number).default(51),
   search: z.string().optional(),
   store: z.enum(SHOPNAME).optional(),
+  category: z
+    .preprocess(
+      (val) => {
+        if (!val) return []
+        if (typeof val === 'string') return [val]
+        return val
+      },
+      z.array(CategorySchema),
+    )
+    .default([]),
 })
 
 //

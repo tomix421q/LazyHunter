@@ -1,0 +1,103 @@
+<script lang="ts">
+	import { globalStatesStore } from '$lib/store.svelte';
+	import { page } from '$app/state';
+	import { goto } from '$app/navigation';
+	import * as Popover from '$lib/components/ui/popover';
+	import * as Command from '$lib/components/ui/command';
+	import { Check, ChevronsUpDown, Search, TextSearch, X } from '@lucide/svelte';
+	import { cn } from '$lib/utils';
+	import { Category } from '$lib/utils/types';
+	import { Button } from '../ui/button';
+
+	let open = $state(false);
+	let triggerRef = $state<HTMLButtonElement>(null!);
+	let selected = $state<string[]>(page.url.searchParams.get('category')?.split(',') || []);
+
+	function toggleItemCategory(slug: string) {
+		if (selected.includes(slug)) {
+			selected = selected.filter((s) => s !== slug);
+		} else {
+			selected = [...selected, slug];
+		}
+	}
+
+	function applyFilter() {
+		const params = new URLSearchParams(page.url.searchParams);
+		params.delete('category');
+		if (selected.length > 0) {
+			params.set('category', selected.join(','));
+		}
+		const newUrl = `${page.url.pathname}?${params.toString()}`;
+		goto(newUrl, { keepFocus: true, noScroll: true });
+	}
+
+	$effect(() => {
+		globalStatesStore.selectedCategoriesStore = selected;
+	});
+
+	// $inspect(globalStatesStore.selectedCategoriesStore);
+</script>
+
+<div class=" flex gap-1 sm:flex-row sm:items-center">
+	<Popover.Root bind:open>
+		<Popover.Trigger bind:ref={triggerRef}>
+			{#snippet child({ props })}
+				<Button
+					{...props}
+					variant="outline"
+					role="combobox"
+					aria-expanded={open}
+					class="w-[230px]! justify-between rounded-md border-muted shadow-2xl drop-shadow-2xl"
+				>
+					{#if selected.length === 0}
+						Vyberte kategórie...
+					{:else if selected.length === 1}
+						{selected[0]}
+					{:else}
+						Vybrané kategórie ({selected.length})
+					{/if}
+					<ChevronsUpDown class="ml-2 size-4 shrink-0 stroke-primary" />
+				</Button>
+			{/snippet}
+		</Popover.Trigger>
+
+		<Popover.Content class="w-[230px] p-0">
+			<Command.Root>
+				<Command.Input placeholder="Hľadať kategóriu..." />
+				<Command.Empty>Nenašla sa žiadna kategória.</Command.Empty>
+				<Command.Group class="max-h-[300px] overflow-y-auto ">
+					{#each Object.values(Category).filter((val) => isNaN(Number(val))) as cat}
+						<Command.Item
+							value={String(cat)}
+							onSelect={() => toggleItemCategory(String(cat))}
+							class={`flex cursor-pointer items-center justify-between`}
+						>
+							<span class="lowercase first-letter:uppercase">{cat}</span>
+							<Check
+								class={cn(
+									'h-4 w-4 text-primary',
+									selected.includes(String(cat)) ? 'opacity-100' : 'opacity-0'
+								)}
+							/>
+						</Command.Item>
+					{/each}
+				</Command.Group>
+			</Command.Root>
+		</Popover.Content>
+	</Popover.Root>
+
+	<Button onclick={applyFilter} variant="default" size="icon"><Search /></Button>
+	{#if selected.length > 0}
+		<Button
+			variant="destructive"
+			size="icon"
+			class='stroke-1'
+			onclick={() => {
+				selected = [];
+				applyFilter();
+			}}
+		>
+			<X />
+		</Button>
+	{/if}
+</div>

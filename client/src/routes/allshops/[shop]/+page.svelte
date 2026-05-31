@@ -4,97 +4,142 @@
 	import type { PageData } from './$types';
 	import { page } from '$app/state';
 	import Separator from '$lib/components/ui/separator/separator.svelte';
-	import { Frown, Loader } from '@lucide/svelte';
-	import { listProductStore } from '$lib/store.svelte';
+	import { Frown, Loader, X } from '@lucide/svelte';
+	import { globalStatesStore, listProductStore } from '$lib/store.svelte';
 	import type { ListType } from '$lib/utils/types';
-
+	import { onMount } from 'svelte';
+	import Categories from '$lib/components/molecules/Categories.svelte';
+	import { slide } from 'svelte/transition';
 	export type ListItemInfo = {
 		id: string;
 		type: ListType;
 	};
 
 	let { data }: { data: PageData } = $props();
-	let products = $derived(data.productsPromise.products || null);
+	let isMobile = $state(false);
 
 	let params = $derived(page.params.shop?.toLowerCase());
-
-	let mapUserItemList = $derived.by(() => {
-		const map = new Map<string, Set<ListItemInfo>>();
-
-		listProductStore.items.forEach((item: any) => {
-			if (!map.has(item.savedName)) {
-				map.set(item.savedName, new Set());
-			}
-			map.get(item.savedName)?.add({ id: item.id, type: item.shoppingList.type as ListType });
-		});
-
-		return map;
-	});
+	let userItemsList = $derived(listProductStore.items);
 
 	$effect(() => {
 		data.lazy?.userProductsList.then((res) => {
-			if (res !== undefined && res.length > 0) {
+			if (res !== undefined) {
 				listProductStore.setItems(res);
 			}
 		});
 	});
 
-	$inspect(products);
+	onMount(() => {
+		isMobile = window.matchMedia('(pointer:coarse)').matches;
+	});
+
+	// $inspect(userItemsList);
 </script>
 
-<main class="px-2 sm:px-4">
+<main class="relative px-2 sm:px-4">
 	<article class="mb-2 min-h-screen justify-between tracking-wider md:flex-col md:text-xl">
-		<div class="flex space-x-1">
-			<h2 class="">Aktuálne zľavy:</h2>
-			<h2 class="font-semibold text-primary capitalize">
-				{params === 'all' ? 'Vsetky dostupne' : params}
-			</h2>
-		</div>
+		<!-- FILTER -->
+		<section class="mb-3 flex flex-col justify-between *:items-center sm:flex-row sm:items-end">
+			<!-- Shop && category-->
+			<div class="max-sm:mb-2">
+				<div class="flex space-x-1 text-xs *:uppercase sm:*:text-sm">
+					<h2 class="text-muted-foreground">Zľavy obchod:</h2>
+					<h2 class="font-extrabold tracking-wider text-primary">
+						{params === 'all' ? 'Vsetky dostupne' : params}
+					</h2>
+				</div>
+				{#if globalStatesStore.selectedCategoriesStore.length > 0}
+					<div
+						transition:slide
+						class="flex flex-wrap space-x-1 text-xs *:uppercase max-sm:mt-1 sm:*:text-sm"
+					>
+						<h2 class="text-muted-foreground">Zvolene kategorie:</h2>
+						<h2 class="flex flex-wrap font-extrabold tracking-wider text-primary">
+							{#each globalStatesStore.selectedCategoriesStore as cat}
+								<span class="text-primary">{cat}, </span>
+							{/each}
+						</h2>
+					</div>
+				{/if}
+			</div>
+			<!-- Category -->
+			<Categories />
+		</section>
 
-		{#await data.productsPromise.products}
+		<Separator class="mt-2 mb-12" />
+
+		{#await data.productsPromise}
 			<div class="my-22 text-center *:text-muted-foreground">
 				<Loader class="mx-auto size-10 animate-spin" />
 				<p class="text-sm md:text-lg">Hľadám Produkty</p>
 			</div>
-		{:then products}
-			<!-- total -->
-			<div class="mb-4">
-				<span class="">Počet zliav:</span><span class="ml-1.5 font-semibold text-primary"
-					>{products.meta?.total}</span
-				>
-			</div>
-
-			<!-- products -->
-			{#if products.data.length === 0}
+		{:then result}
+			<!-- if api error -->
+			{#if result.ok === false}
 				<div
-					class="mx-auto mt-12 flex w-fit flex-col items-center drop-shadow-sm drop-shadow-destructive lg:mt-36"
+					class="mx-auto mt-12 flex w-fit max-w-xl flex-col items-center rounded-xl border border-destructive/20 bg-destructive/5 p-6"
 				>
-					<Frown class="size-16 stroke-destructive lg:size-33 " />
-					<p class="mt-4 text-xl font-bold text-destructive lg:text-3xl">
-						Neboli nájdené žiadne produkty
+					<Frown class="mb-3 size-12 stroke-destructive" />
+					<p class="text-lg font-bold text-destructive">Ups, niečo sa pokazilo</p>
+					<p class="mt-2 text-center text-sm font-semibold text-muted-foreground/90">
+						{result.message || 'Neznáma chyba pri načítavaní produktov.'}
 					</p>
-					<p class="text-xs tracking-wide text-muted-foreground/60 lg:text-lg">
-						Skúste zadať iný výraz alebo zmeniť filter.
-					</p>
+					{#if result.details}
+						<p class="mt-2 text-center text-sm font-semibold text-muted-foreground/90">
+							{result.details}
+						</p>
+					{/if}
+					<span class="mt-4 text-muted-foreground/50">
+						Status: {result.status || 500}
+					</span>
 				</div>
 			{:else}
-				<section
-					class="mx-auto grid grid-cols-1 gap-6 sm:grid-cols-[repeat(auto-fill,minmax(min(450px,100%),1fr))] sm:gap-8"
-				>
-					{#each products.data as item (item.id)}
-						{@const inLists = mapUserItemList.get(item.productName) ?? new Set()}
-						<CardProduct {item} {inLists} />
-					{/each}
-				</section>
-				<!--  -->
+				<!-- if data -->
+				{#if result.data?.meta}
+					<div class="mb-4 text-center text-xs sm:text-sm">
+						<span class="text-muted-foreground uppercase">Počet zliav:</span><span
+							class="ml-1.5 font-extrabold text-primary">{result.data.meta.total}</span
+						>
+					</div>
+				{/if}
+				{#if result.data?.data.length === 0}
+					<div
+						class="mx-auto mt-12 flex w-fit flex-col items-center drop-shadow-sm drop-shadow-destructive lg:mt-36"
+					>
+						<Frown class="size-16 stroke-destructive lg:size-33 " />
+						<p class="mt-4 text-xl font-bold text-destructive lg:text-3xl">
+							Neboli nájdené žiadne produkty
+						</p>
+						<p class="text-xs tracking-wide text-muted-foreground/60 lg:text-lg">
+							Skúste zadať iný výraz alebo zmeniť filter.
+						</p>
+					</div>
+				{:else}
+					<section
+						class="mx-auto grid grid-cols-1 gap-6 sm:grid-cols-[repeat(auto-fill,minmax(min(450px,100%),1fr))] sm:gap-8"
+					>
+						{#each result.data!.data as item (item.id)}
+							<!-- <span>{item.id}</span> -->
+							{@const isInList = userItemsList.find(
+								(i: any) => Number(i.productPriceId) === Number(item.id)
+							)}
+							<!-- {@const inLists = mapUserItemList.get(item.productName) ?? new Set()} -->
+							<CardProduct {item} {isInList} />
+						{/each}
+					</section>
+					<!--  -->
 
-				<Pagination meta={products.meta} />
+					<Pagination meta={result.data!.meta} />
+				{/if}
 			{/if}
 		{:catch err}
-			<p class="mt-24 text-center font-bold text-red-500">
-				{err.body?.message || err.message || 'Neznáma chyba pri načítavaní'}
-			</p>
+			<div class="mx-auto mt-12 flex w-fit max-w-xl flex-col items-center ...">
+				<Frown class="mb-3 size-12 stroke-destructive" />
+				<p class="text-lg font-bold text-destructive">Chyba spojenia</p>
+				<p class="mt-2 text-sm text-muted-foreground">{err.message}</p>
+
+				<span class="text-xs">Status: 500</span>
+			</div>
 		{/await}
 	</article>
-	
 </main>

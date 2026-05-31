@@ -24,7 +24,7 @@
 				size="icon-lg"
 				href={getPageUrl(meta.page - 1)}
 				class="border border-primary/30 px-12 shadow-2xl drop-shadow-2xl transition-all hover:bg-primary/10"
-				><ChevronLeft class="size-6 stroke-primary" /></Button
+				><ChevronLeft  /></Button
 			>
 		{/if}
 

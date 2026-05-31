@@ -14,44 +14,39 @@ export const load = (async ({ url, params, setHeaders }) => {
 
 	const pageStr = url.searchParams.get('page') || '1';
 	const searchStr = url.searchParams.get('search') || '';
+	const categoryArr = url.searchParams.get('category')?.split(',') || ([] as any);
 
-	// const productsPromise = openapi
-	// 	.GET('/api/products', {
-	// 		params: {
-	// 			query: { store: store, page: pageStr, search: searchStr }
-	// 		}
-	// 	})
-	// 	.then(async ({ data, error, response }) => {
-	// 		// await new Promise((resolve) => setTimeout(resolve, 2000));
-	// 		if (error) {
-	// 			console.log(error.error + error.details);
-	// 			throw svelteError(response.status, {
-	// 				message: error.error + `(${error.details})` || 'Nepodarilo sa načítať produkty'
-	// 			});
-	// 		}
-	// 		return data;
-	// 	});
+	// console.log(categoryArr);
 
 	const fetchProducts = async () => {
 		try {
 			const { data, error, response } = await openapi.GET('/api/products', {
 				params: {
-					query: { store: store, page: pageStr, search: searchStr }
+					query: { store: store, page: pageStr, search: searchStr, category: categoryArr }
 				}
 			});
+
 			// await new Promise((resolve) => setTimeout(resolve, 2000));
 			if (error) {
-				throw svelteError(response.status, { message: error.error });
+				console.log(error.error);
+
+				return {
+					ok: false,
+					status: response.status,
+					message: error.error || 'Chyba API',
+					details: error.details,
+					data: null
+				};
 			}
-			return data;
-		} catch (err) {
-			// Zachytenie chyby (napr. ak úplne spadne sieť)
+
+			return { ok: true, status: 200, message: null, details: null, data: data };
+		} catch (err: any) {
 			console.error('Chyba:', err);
-			throw err;
+			throw new Error('Nepodarilo sa spojiť s API serverom.');
 		}
 	};
 
-	return { searchQuery: searchStr, productsPromise: { products: fetchProducts() } };
+	return { searchQuery: searchStr, productsPromise: fetchProducts() };
 }) satisfies PageServerLoad;
 
 export const actions = {
@@ -59,7 +54,7 @@ export const actions = {
 		const formData = await request.formData();
 		const productId = Number(formData.get('productId'));
 		const listType = String(formData.get('listType')) as any;
-
+		console.log(productId, listType);
 		if (!productId || !listType) {
 			return fail(400, { message: 'Chýba ID produktu alebo typ zoznamu.' });
 		}
@@ -82,6 +77,7 @@ export const actions = {
 				message: error.error || 'Server vrátil chybu.'
 			});
 		}
+		// console.log(data);
 		return {
 			success: true,
 			message: data.message || 'Úspešne pridané! 🚀',

@@ -4,7 +4,25 @@ import { ProductListResponseSchema, ProductQuerySchema } from '../schemas/produc
 import { SHOPNAME } from '../../prisma/generated/prisma/enums'
 import { ErrorResponseSchema } from '../schemas/globalSchema'
 
-const leafletsProducts_Route = new OpenAPIHono()
+const leafletsProducts_Route = new OpenAPIHono({
+  defaultHook: (result, c) => {
+    if (!result.success) {
+      const firstIssue = result.error.issues[0]
+      const customZodMessage = firstIssue
+        ? firstIssue.message // Tvoja vlastná správa zo schémy (napr. "Zvolená kategória...")
+        : 'Neplatné vstupné dáta'
+
+      return c.json(
+        {
+          ok: false,
+          error: 'Chyba validácie', // Pevný identifikátor typu chyby
+          details: customZodMessage, // Tvoja ľudská hláška zo schémy
+        },
+        400,
+      )
+    }
+  },
+})
 
 export const getProductsRoute = createRoute({
   method: 'get',

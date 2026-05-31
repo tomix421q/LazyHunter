@@ -6,8 +6,8 @@
 	<div class="flex">
 		<article class="my-auto">
 			<h1
-				class="bg-gradient-to-b from-primary/90 to-primary bg-clip-text p-1 text-5xl text-transparent
-           drop-shadow-[0_0_25px_rgba(62,180,137,0.4)] [text-shadow:0_0_20px_rgba(62,180,137,0.6),0_0_40px_rgba(62,180,137,0.3)] lg:text-6xl"
+				class="textMist bg-gradient-to-b from-primary/90 to-primary bg-clip-text p-1 text-5xl
+           text-transparent lg:text-6xl"
 			>
 				Prehľad všetkých zliav<br class="max-lg:hidden" /> na jednom mieste
 			</h1>
