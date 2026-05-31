@@ -10,6 +10,7 @@
 	import { onMount } from 'svelte';
 	import Categories from '$lib/components/molecules/Categories.svelte';
 	import { slide } from 'svelte/transition';
+
 	export type ListItemInfo = {
 		id: string;
 		type: ListType;
@@ -22,7 +23,7 @@
 	let userItemsList = $derived(listProductStore.items);
 
 	$effect(() => {
-		data.lazy?.userProductsList.then((res) => {
+		data.lazy?.userProductsList?.then((res) => {
 			if (res !== undefined) {
 				listProductStore.setItems(res);
 			}

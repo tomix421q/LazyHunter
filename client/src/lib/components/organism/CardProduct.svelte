@@ -22,7 +22,8 @@
 
 	let productImage = $state('/noImg.png');
 	let isSaving = $state(false);
-	let initialActiveListId = $derived<string | undefined>(initialInList?.id);
+	// svelte-ignore state_referenced_locally
+	let initialActiveListId = $state<string | undefined>(initialInList?.id);
 
 	// not used
 	let choosedList = $state<Extract<ListType, 'shoppingList' | 'aiList'>>('shoppingList');
@@ -57,6 +58,7 @@
 	}
 
 	$effect(() => {
+		initialActiveListId = initialInList?.id;
 		productImage = item.linkToPhoto ? `${PUBLIC_API_URL}${item.linkToPhoto}` : '/noImg.png';
 		// initialActiveListId = initialInList?.id;
 	});
@@ -78,7 +80,7 @@
 
 			return async ({ update, result }) => {
 				isSaving = false;
-				if (result.type === 'success') {
+				if (result.type === 'success' && result.data) {
 					if (initialActiveListId) {
 						const updatedItems = listProductStore.items.filter(
 							(i: any) => Number(i.productPriceId) !== item.id
@@ -91,7 +93,7 @@
 					}
 					toast.success(result.data?.message as string);
 					// invalidate('app:user-lists');
-				} else if (result.type === 'failure') {
+				} else if (result.type === 'failure' && result.data) {
 					toast.error((result.data?.message as string) || 'Chyba servera');
 				} else if (result.type === 'redirect') {
 					toast.warning('Neautorizovaný uživatel ⚙️');
