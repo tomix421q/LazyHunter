@@ -6,7 +6,6 @@ import { cheerioService } from '../services/cheerioService'
 import { imageService } from '../services/imageService'
 import { AiProductSchema, type AiProduct } from '../schemas/huntJobSchema'
 
-
 export async function runHuntJob(shopName: SHOPNAME) {
   let scraperResult
   let savedPages = 0
@@ -101,7 +100,7 @@ export async function runHuntJob(shopName: SHOPNAME) {
       return
     }
 
-    const MAX_RETRIES = 3
+    const MAX_RETRIES = 5
     let productsResult = null
     let isSuccess = false
     let lastError = null
@@ -206,7 +205,7 @@ export async function runHuntJob(shopName: SHOPNAME) {
     console.log(`Strana ${pageNumber} spracovana`)
   }
 
-  await pMap(scraperResult.imagesUrl, processSinglePage, { concurrency: 5 })
+  await pMap(scraperResult.imagesUrl, processSinglePage, { concurrency: 2 })
 
   await prisma.leafletsDate.create({
     data: {

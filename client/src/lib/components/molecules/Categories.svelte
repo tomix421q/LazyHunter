@@ -51,12 +51,13 @@
 					variant="outline"
 					role="combobox"
 					aria-expanded={open}
-					class="w-[230px]! justify-between rounded-md border-muted shadow-2xl drop-shadow-2xl"
+					class="justify-between rounded-md border-2 border-primary shadow-2xl drop-shadow-2xl sm:w-[220px]!"
 				>
 					{#if selected.length === 0}
 						Vyberte kategórie...
 					{:else if selected.length === 1}
-						{selected[0]}
+						<!-- {selected[0]} -->
+						Vybrané kategórie ({selected.length})
 					{:else}
 						Vybrané kategórie ({selected.length})
 					{/if}
@@ -65,12 +66,20 @@
 			{/snippet}
 		</Popover.Trigger>
 
-		<Popover.Content class="w-[230px] p-0">
+		<Popover.Content class="w-[220px] p-0.5">
 			<Command.Root>
-				<Command.Input placeholder="Hľadať kategóriu..." />
+				<Command.Input placeholder="Hľadať kategóriu..." class="text-base sm:text-sm" />
 				<Command.Empty>Nenašla sa žiadna kategória.</Command.Empty>
-				<Command.Group class="max-h-[300px] overflow-y-auto ">
-					{#each Object.values(Category).filter((val) => isNaN(Number(val))) as cat}
+				<Command.Group class="mt-1 max-h-[220px] overflow-y-auto **:text-xs! **:font-semibold">
+					{#each Object.values(Category)
+						.filter((val) => isNaN(Number(val)))
+						.sort((a, b) => {
+							const aSelected = selected.includes(String(a));
+							const bSelected = selected.includes(String(b));
+							if (aSelected && !bSelected) return -1;
+							if (!aSelected && bSelected) return 1;
+							return String(a).localeCompare(String(b));
+						}) as cat}
 						<Command.Item
 							value={String(cat)}
 							onSelect={() => toggleItemCategory(String(cat))}

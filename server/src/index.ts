@@ -46,7 +46,6 @@ import './jobs/workers/index.ts'
 // seedDatabase()
 
 // !Api Routes
-
 const routes = api
   // .get('/', (c) => {
   //   return c.text('Hello from LazyHunter API.')
@@ -54,6 +53,7 @@ const routes = api
   .route('/api', leafletsProducts_Route)
   .route('/api', leafletsService_Route)
   .route('/api/list', list_Route)
+  .route('/api', leafletsService_Route)
 app.route('/', api)
 app.get('/scalar', Scalar({ url: '/doc' }))
 

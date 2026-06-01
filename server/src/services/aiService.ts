@@ -1,15 +1,12 @@
-import { GoogleGenerativeAI } from '@google/generative-ai'
+import { GoogleGenAI, ServiceTier, Type } from '@google/genai'
+
 import { prisma } from '../db/db'
-import {  type AiVisionInput, type AiVisionResult } from '../types/types'
+import { type AiVisionInput, type AiVisionResult } from '../types/types'
 import { Category, SHOPNAME } from '../../prisma/generated/prisma/enums'
 import { normalizeTextSearch } from '../utils/normalize'
 import type { AiProduct } from '../schemas/huntJobSchema'
 
-const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY || '')
-const model = genAI.getGenerativeModel({
-  model: 'gemini-3-flash-preview',
-  generationConfig: { responseMimeType: 'application/json' },
-})
+const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY, apiVersion: 'v1alpha' })
 
 export const aiService = {
   visionImageWithAi: async ({
@@ -38,8 +35,9 @@ export const aiService = {
         throw new Error(`🥺 Cherio nasiel zle datumy: ${fromStr} az ${untilStr}`)
       }
 
-      const result = await model.generateContent(
-        [
+      const result = await ai.models.generateContent({
+        model: 'gemini-3-flash-preview',
+        contents: [
           prompt,
           {
             inlineData: {
@@ -48,10 +46,11 @@ export const aiService = {
             },
           },
         ],
-        { timeout: 300000 },
-      )
+        config: { httpOptions: { timeout: 60000 }, responseMimeType: 'application/json', serviceTier: ServiceTier.FLEX },
+      })
 
-      const responseText = result.response.text()
+      const responseText = result.text
+      if (!responseText) throw new Error('Nedostali sme textovú odpoveď z API')
       const rawProducts = JSON.parse(responseText)
 
       // Sanitaze
@@ -70,7 +69,8 @@ export const aiService = {
         success: true,
       }
     } catch (error: any) {
-      const isOverloaded = error.status === 503 || error.status === 429 || error.message?.includes('503')
+      const isOverloaded =
+        error.status === 503 || error.status === 429 || error.message?.includes('503') || error.message?.includes('429')
       if (isOverloaded) {
         return {
           products: [],
@@ -189,5 +189,3 @@ function Shop_prompt({
     - page: ${page}
   `
 }
-
-// CENTERING: Tvoj box bude slúžiť ako kotva pre stred produktu. Radšej vráť menší a čistý box v strede etikety, než veľký a zubatý box s grafikou letáku.
