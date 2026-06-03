@@ -20,7 +20,7 @@ class OpenListManager {
 
 class ProductsListsStore {
 	items = $state<any[]>([]);
-	isLoading = $state(false);
+	isLoaded = false;
 	totalCount = $derived(this.items.length);
 
 	private getUniqueItems(array: any[]) {
@@ -34,7 +34,7 @@ class ProductsListsStore {
 		});
 	}
 
-	setItems(newItems: any['items']) {
+	setItems(newItems: any) {
 		this.items = newItems;
 	}
 

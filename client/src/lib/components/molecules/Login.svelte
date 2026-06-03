@@ -1,9 +1,10 @@
 <script lang="ts">
-	import { goto } from '$app/navigation';
+	import { goto, invalidate, invalidateAll } from '$app/navigation';
 	import { authClient } from '$lib/auth-client';
 	import { Loader, Loader2, LogIn, LogOut } from '@lucide/svelte';
 	import Button from '../ui/button/button.svelte';
 	import { toast } from 'svelte-sonner';
+	import { listProductStore } from '$lib/store.svelte';
 
 	let isLoading = $state(false);
 	const session = authClient.useSession();
@@ -21,7 +22,7 @@
 			toast('Prihlásenie zlyhalo');
 		} finally {
 			isLoading = false;
-			toast('Prihlásenie bolo úspešné');
+			toast('Prihlásenie bolo úspešné ✅');
 		}
 	}
 
@@ -37,7 +38,7 @@
 			toast('Prihlásenie zlyhalo');
 		} finally {
 			isLoading = false;
-			toast('Prihlásenie bolo úspešné');
+			toast('Prihlásenie bolo úspešné ✅');
 		}
 	}
 
@@ -45,12 +46,13 @@
 		isLoading = true;
 		await authClient.signOut({
 			fetchOptions: {
-				onSuccess: () => {
-					goto('/');
+				onSuccess: async () => {
+					listProductStore.setItems([]);
+					await goto('/', { invalidateAll: true });
 				}
 			}
 		});
-		toast('Odhlasenie bolo úspešné');
+		toast('Odhlasenie bolo úspešné ✅');
 		isLoading = false;
 	}
 

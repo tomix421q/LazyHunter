@@ -1,12 +1,17 @@
 import { fail, redirect, error as svelteError, type Actions } from '@sveltejs/kit';
 import type { PageServerLoad } from './$types';
 import { openapi } from '$lib/api/openapiClient';
+import { PUBLIC_API_URL } from '$env/static/public';
 
-export const load = (async ({ url, params, setHeaders }) => {
+export const load = (async ({ url, params, setHeaders, depends, request }) => {
+	depends('app:user-lists');
+
+	let mergedUserList: any[] = [];
 	let store: any;
-	setHeaders({
-		'cache-control': 'public, s-maxage=1, stale-while-revalidate=59'
-	});
+
+	// setHeaders({
+	// 	'cache-control': 'public, s-maxage=1, stale-while-revalidate=59'
+	// });
 
 	if (params.shop !== 'all') {
 		store = params.shop.toUpperCase() as any;
@@ -25,7 +30,6 @@ export const load = (async ({ url, params, setHeaders }) => {
 					query: { store: store, page: pageStr, search: searchStr, category: categoryArr }
 				}
 			});
-
 			// await new Promise((resolve) => setTimeout(resolve, 2000));
 			if (error) {
 				console.log(error.error);
@@ -38,7 +42,6 @@ export const load = (async ({ url, params, setHeaders }) => {
 					data: null
 				};
 			}
-
 			return { ok: true, status: 200, message: null, details: null, data: data };
 		} catch (err: any) {
 			console.error('Chyba:', err);
@@ -46,7 +49,41 @@ export const load = (async ({ url, params, setHeaders }) => {
 		}
 	};
 
-	return { searchQuery: searchStr, productsPromise: fetchProducts() };
+	const res = await fetch(`${PUBLIC_API_URL}/api/list/all`, {
+		method: 'GET',
+		headers: {
+			'Content-Type': 'application/json',
+			Cookie: request.headers.get('cookie') ?? ''
+		},
+		cache: 'no-store'
+	});
+	if (res.ok && res.status !== 401) {
+		const result = await res.json();
+		if (result.ok) {
+			mergedUserList = result.data.flatMap((list: any) => list.items);
+		}
+	}
+
+	// const res = fetch(`${PUBLIC_API_URL}/api/list/all`, {
+	// 	method: 'GET',
+	// 	headers: {
+	// 		'Content-Type': 'application/json',
+	// 		Cookie: request.headers.get('cookie') ?? ''
+	// 	}
+	// }).then(async (res) => {
+	// 	if (res.status === 401) return;
+	// 	if (!res.ok) throw new Error('Nepodarilo sa načítať zoznamy');
+	// 	const result = await res.json();
+	// 	if (!result.ok) throw new Error(result.error || 'Chyba dát');
+	// 	const mergedUserList = result.data.flatMap((list: any) => list.items);
+	// 	return mergedUserList;
+	// });
+
+	return {
+		searchQuery: searchStr,
+		userProductsList: mergedUserList,
+		productsPromise: fetchProducts()
+	};
 }) satisfies PageServerLoad;
 
 export const actions = {
@@ -54,7 +91,7 @@ export const actions = {
 		const formData = await request.formData();
 		const productId = Number(formData.get('productId'));
 		const listType = String(formData.get('listType')) as any;
-		console.log(productId, listType);
+
 		if (!productId || !listType) {
 			return fail(400, { message: 'Chýba ID produktu alebo typ zoznamu.' });
 		}

@@ -22,8 +22,10 @@
 
 	let productImage = $state('/noImg.png');
 	let isSaving = $state(false);
-	// svelte-ignore state_referenced_locally
-	let initialActiveListId = $state<string | undefined>(initialInList?.id);
+	let localActiveListId = $state<string | undefined>(undefined);
+	let activeListId = $derived(
+		localActiveListId !== undefined ? localActiveListId : initialInList?.id
+	);
 
 	// not used
 	let choosedList = $state<Extract<ListType, 'shoppingList' | 'aiList'>>('shoppingList');
@@ -58,12 +60,10 @@
 	}
 
 	$effect(() => {
-		initialActiveListId = initialInList?.id;
 		productImage = item.linkToPhoto ? `${PUBLIC_API_URL}${item.linkToPhoto}` : '/noImg.png';
-		// initialActiveListId = initialInList?.id;
 	});
 
-	// $inspect(initialActiveListId);
+	// $inspect(activeListId);
 </script>
 
 <main
@@ -74,35 +74,34 @@
 		method="POST"
 		use:enhance={({ formData }) => {
 			isSaving = true;
-			const targetId = initialActiveListId ? initialActiveListId : item.id.toString();
-			formData.set('productId', targetId);
+			formData.set('productId', activeListId ? activeListId : String(item.id));
 			formData.set('listType', choosedList);
 
 			return async ({ update, result }) => {
 				isSaving = false;
 				if (result.type === 'success' && result.data) {
-					if (initialActiveListId) {
+					if (activeListId) {
 						const updatedItems = listProductStore.items.filter(
-							(i: any) => Number(i.productPriceId) !== item.id
+							(i: any) => Number(i.productPriceId) !== Number(item.id)
 						);
 						listProductStore.setItems(updatedItems);
-						initialActiveListId = undefined;
+						localActiveListId = undefined;
 					} else {
 						listProductStore.setItems([...listProductStore.items, result.data!.item]);
-						initialActiveListId = (result.data as any).item.id;
+						localActiveListId = (result.data as any).item.id;
 					}
 					toast.success(result.data?.message as string);
 					// invalidate('app:user-lists');
 				} else if (result.type === 'failure' && result.data) {
 					toast.error((result.data?.message as string) || 'Chyba servera');
 				} else if (result.type === 'redirect') {
-					toast.warning('Neautorizovaný uživatel ⚙️');
+					toast.warning('Neautorizovaný uživatel ↪');
 					goto('/user');
 				} else {
 					toast('Ups, niečo zlyhalo.');
 				}
 				menuManager.closeAll();
-				await update({ reset: false });
+				// await update({ reset: false });
 			};
 		}}
 		class="absolute top-1.5 left-1.5 z-50 **:stroke-3 **:transition-all **:duration-150 **:ease-in *:hover:bg-gray-900"
@@ -113,13 +112,13 @@
 			variant="secondary"
 			title="Pridat do zoznamu"
 			class="*:size-5!"
-			formaction={initialActiveListId !== undefined ? '?/removeProduct' : '?/addToList'}
+			formaction={activeListId !== undefined ? '?/removeProduct' : '?/addToList'}
 			onclick={() => {
 				choosedList = 'shoppingList';
 			}}
 			disabled={isSaving}
 		>
-			{#if initialActiveListId}
+			{#if activeListId}
 				<Heart class="fill-destructive stroke-destructive {isSaving ? 'animate-pulse' : ''}" />
 			{:else}
 				<Heart class="stroke-destructive {isSaving ? 'animate-pulse' : ''}" />

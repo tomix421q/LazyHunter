@@ -23,18 +23,16 @@
 	let userItemsList = $derived(listProductStore.items);
 
 	$effect(() => {
-		data.lazy?.userProductsList?.then((res) => {
-			if (res !== undefined) {
-				listProductStore.setItems(res);
-			}
-		});
+		if (data.userProductsList) {
+			listProductStore.setItems(data.userProductsList);
+		}
 	});
 
 	onMount(() => {
 		isMobile = window.matchMedia('(pointer:coarse)').matches;
 	});
 
-	// $inspect(userItemsList);
+	$inspect(userItemsList);
 </script>
 
 <main class="relative px-2 sm:px-4">

@@ -51,6 +51,7 @@ export const productsController: ProductsControllerType = {
         prisma.productPrice.count({ where: whereParam }),
       ])
 
+      c.header('Cache-Control', 'public, max-age=3600, stale-while-revalidate=300')
       return c.json(
         {
           ok: true,

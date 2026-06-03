@@ -4,8 +4,6 @@ import { openapi } from '$lib/api/openapiClient';
 import { error as svelteError } from '@sveltejs/kit';
 
 export const load = (async ({ request, fetch, depends }) => {
-	depends('app:user-lists');
-
 	const { data, error } = await openapi.GET('/api/availablestores');
 	if (error) {
 		console.log(error.error + error.details);
@@ -14,20 +12,5 @@ export const load = (async ({ request, fetch, depends }) => {
 		});
 	}
 
-	const userListPromise = fetch(`${PUBLIC_API_URL}/api/list/all`, {
-		method: 'GET',
-		headers: {
-			'Content-Type': 'application/json',
-			Cookie: request.headers.get('cookie') ?? ''
-		}
-	}).then(async (res) => {
-		if (res.status === 401) return;
-		if (!res.ok) throw new Error('Nepodarilo sa načítať zoznamy');
-		const result = await res.json();
-		if (!result.ok) throw new Error(result.error || 'Chyba dát');
-		const mergedUserList = result.data.flatMap((list: any) => list.items);
-		return mergedUserList;
-	});
-
-	return { stores: data, lazy: { userProductsList: userListPromise } };
+	return { stores: data };
 }) satisfies LayoutServerLoad;
