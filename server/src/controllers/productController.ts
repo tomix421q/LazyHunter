@@ -1,6 +1,6 @@
 import type { ProductPriceWhereInput } from '../../prisma/generated/prisma/models'
 import { prisma } from '../db/db'
-import { normalizeTextSearch } from '../utils/normalize'
+import { searchNameWhere, toSearchWords } from '../utils/search'
 import type { RouteHandler } from '@hono/zod-openapi'
 import type { getAvailableStoresRoute, getProductsRoute } from '../routes/productRoutes'
 import { SHOPNAME } from '../../prisma/generated/prisma/enums'
@@ -22,13 +22,6 @@ export const productsController: ProductsControllerType = {
           gte: now,
         },
       }
-      if (search && search.length > 0) {
-        const cleanSearch = normalizeTextSearch(search)
-        whereParam.searchName = {
-          contains: cleanSearch,
-          mode: 'insensitive',
-        }
-      }
       if (category && category.length > 0) {
         whereParam.category = {
           in: category,
@@ -36,6 +29,14 @@ export const productsController: ProductsControllerType = {
       }
       if (store !== undefined) {
         whereParam.storeName = store
+      }
+      const words = search ? toSearchWords(search) : []
+      if (words.length > 0) {
+        // Match whole-word starts first ("rum" → "rum", "rumovy"); fall back to anywhere-in-the-name
+        // only when that finds nothing, so a search never ends empty just because of the stricter mode
+        const wordWhere: ProductPriceWhereInput = { ...whereParam, AND: searchNameWhere(words, 'word') }
+        const hasWordMatch = await prisma.productPrice.findFirst({ where: wordWhere, select: { id: true } })
+        whereParam.AND = searchNameWhere(words, hasWordMatch ? 'word' : 'substring')
       }
 
       //get database promise

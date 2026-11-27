@@ -5,7 +5,8 @@ import { z } from 'zod'
 import { prisma } from '../db/db'
 import { Category, SHOPNAME } from '../../prisma/generated/prisma/enums'
 import type { ProductPriceWhereInput } from '../../prisma/generated/prisma/models'
-import { buildWhere, discountOf, rankProducts, type ProductSort } from './productQuery'
+import { buildWhere, dedupeOffers, discountOf, rankProducts, type ProductSort } from './productQuery'
+import { toSearchWords, type MatchMode } from '../utils/search'
 
 //
 // LazyHunter MCP server: read-only access to current deals.
@@ -15,7 +16,7 @@ import { buildWhere, discountOf, rankProducts, type ProductSort } from './produc
 const STORES = Object.values(SHOPNAME)
 
 const MAX_LIMIT = 200
-// Safety cap for ranking by discount in memory. Only 6 small columns are read per offer, so this
+// Safety cap for ranking in memory. Only 6 small columns are read per offer, so this
 // is well above the expected number of active offers; `rankingCapped` in the output flags a hit.
 const RANK_SCAN_LIMIT = 20_000
 
@@ -68,47 +69,71 @@ const pageResult = (opts: { total: number; offset: number; pageSize: number; row
     products: opts.rows.map(formatProduct),
   })
 
+const loadCandidates = (where: ProductPriceWhereInput) =>
+  prisma.productPrice.findMany({
+    where,
+    select: {
+      id: true,
+      storeName: true,
+      searchName: true,
+      price: true,
+      originalPrice: true,
+      discountPercentage: true,
+      validFrom: true,
+      validUntil: true,
+      page: true,
+    },
+    orderBy: { id: 'asc' },
+    take: RANK_SCAN_LIMIT,
+  })
+
+type QueryFilters = Omit<Parameters<typeof buildWhere>[0], 'words' | 'matchMode'>
+
+/**
+ * Discount and relevance are derived values SQL cannot order by, and duplicate offers must be
+ * merged before paging, so all matching offers are ranked in memory on minimal columns and only
+ * one page of full rows is loaded.
+ */
 const runQuery = async (opts: {
-  where: ProductPriceWhereInput
+  filters: QueryFilters
+  query?: string
   sort: ProductSort
   limit: number
   offset: number
   minDiscountPct?: number
 }) => {
-  const { where, sort, limit, offset, minDiscountPct } = opts
+  const { filters, sort, limit, offset, minDiscountPct } = opts
+  const words = opts.query ? toSearchWords(opts.query) : []
 
-  if (sort !== 'discount' && minDiscountPct === undefined) {
-    const orderBy =
-      sort === 'price'
-        ? { price: 'asc' as const }
-        : sort === 'validUntil'
-          ? { validUntil: 'asc' as const }
-          : { page: 'asc' as const }
-    const [total, rows] = await Promise.all([
-      prisma.productPrice.count({ where }),
-      prisma.productPrice.findMany({ where, orderBy: [orderBy, { id: 'asc' }], skip: offset, take: limit }),
-    ])
-    return pageResult({ total, offset, pageSize: rows.length, rows })
+  // Match whole-word starts first; fall back to anywhere-in-the-name only when that finds nothing
+  let matchMode: MatchMode = 'word'
+  let candidates = await loadCandidates(buildWhere({ ...filters, words, matchMode }))
+  if (words.length > 0 && candidates.length === 0) {
+    matchMode = 'substring'
+    candidates = await loadCandidates(buildWhere({ ...filters, words, matchMode }))
   }
 
-  // The discount is derived (price vs. originalPrice, or the discountPercentage text), so SQL
-  // cannot order or filter by it. Rank all matching offers on minimal columns, then load one page.
-  const candidates = await prisma.productPrice.findMany({
-    where,
-    select: { id: true, price: true, originalPrice: true, discountPercentage: true, validUntil: true, page: true },
-    orderBy: { id: 'asc' },
-    take: RANK_SCAN_LIMIT,
-  })
-  const ranked = rankProducts(candidates, sort, minDiscountPct)
+  const unique = dedupeOffers(candidates)
+  const ranked = rankProducts(unique, sort, { minDiscountPct, words })
   const pageIds = ranked.slice(offset, offset + limit).map((p) => p.id)
 
   const rows = await prisma.productPrice.findMany({ where: { id: { in: pageIds } } })
   const byId = new Map(rows.map((r) => [r.id, r]))
   const ordered = pageIds.map((id) => byId.get(id)).filter((r): r is ProductRow => r !== undefined)
 
-  const extra = candidates.length === RANK_SCAN_LIMIT ? { rankingCapped: true } : undefined
-  if (extra) console.warn(`[mcp] discount ranking hit RANK_SCAN_LIMIT (${RANK_SCAN_LIMIT})`)
-  return pageResult({ total: ranked.length, offset, pageSize: pageIds.length, rows: ordered, extra })
+  const rankingCapped = candidates.length === RANK_SCAN_LIMIT
+  if (rankingCapped) console.warn(`[mcp] ranking hit RANK_SCAN_LIMIT (${RANK_SCAN_LIMIT})`)
+  return pageResult({
+    total: ranked.length,
+    offset,
+    pageSize: pageIds.length,
+    rows: ordered,
+    extra: {
+      ...(words.length > 0 && { matchMode }),
+      ...(candidates.length > unique.length && { duplicatesMerged: candidates.length - unique.length }),
+      ...(rankingCapped && { rankingCapped }),
+    },
+  })
 }
 
 export const createMcpServer = () => {
@@ -119,10 +144,12 @@ export const createMcpServer = () => {
     {
       title: 'Hľadať produkty v zľave',
       description:
-        'Vyhľadá produkty v aktuálnych letákoch slovenských obchodov (Lidl, Billa, Coop, Kaufland, Tesco, Biedronka) podľa názvu. ' +
-        'Hľadanie ignoruje diakritiku a veľkosť písmen, všetky slová musia byť v názve. ' +
-        'Hľadá podreťazec, takže "rum" nájde aj "krumple" – na zúženie použi category (napr. TVRDY_ALKOHOL). ' +
-        'Vráti cenu, pôvodnú cenu, % zľavy, platnosť a či treba vernostnú kartu. Ceny sú v EUR.',
+        `Vyhľadá produkty v aktuálnych letákoch slovenských obchodov (${STORES.join(', ')}) podľa názvu. ` +
+        'Hľadanie ignoruje diakritiku a veľkosť písmen; každé slovo dotazu musí byť začiatkom slova v názve ' +
+        '("rum" nájde "rum" aj "rumový", nie "krumple"). Ak tak nič nenájde, hľadá časť slova kdekoľvek ' +
+        '(výstup má potom matchMode "substring"). Hľadaj základný tvar slova ("syr", nie "syrov"); ' +
+        'na zúženie použi category (napr. TVRDY_ALKOHOL). Predvolené poradie je podľa relevancie, ' +
+        'rovnaké ponuky sú zlúčené. Vráti cenu, pôvodnú cenu, % zľavy, platnosť a či treba vernostnú kartu. Ceny sú v EUR.',
       inputSchema: {
         query: z.string().min(1).describe('Názov alebo časť názvu, napr. "rum", "maslo", "kava jacobs"'),
         store: storeSchema.optional(),
@@ -130,7 +157,7 @@ export const createMcpServer = () => {
         validOn: dateSchema
           .optional()
           .describe('Len produkty platné v daný deň (YYYY-MM-DD). Bez toho vráti aktuálne aj budúce letáky.'),
-        sort: z.enum(['price', 'discount', 'validUntil', 'leaflet']).default('price'),
+        sort: z.enum(['relevance', 'price', 'discount', 'validUntil', 'leaflet']).default('relevance'),
         limit: z.number().int().min(1).max(MAX_LIMIT).default(50),
         offset: z.number().int().min(0).default(0),
       },
@@ -138,8 +165,7 @@ export const createMcpServer = () => {
     },
     async ({ query, store, category, validOn, sort, limit, offset }) => {
       try {
-        const where = buildWhere({ query, store, categories: category, validOn })
-        return await runQuery({ where, sort, limit, offset })
+        return await runQuery({ filters: { store, categories: category, validOn }, query, sort, limit, offset })
       } catch (err) {
         console.error('[mcp] search_products', err)
         return errorResult('Nepodarilo sa načítať produkty.')
@@ -168,8 +194,7 @@ export const createMcpServer = () => {
     },
     async ({ store, category, minDiscountPct, validOn, sort, limit, offset }) => {
       try {
-        const where = buildWhere({ store, categories: category, validOn })
-        return await runQuery({ where, sort, limit, offset, minDiscountPct })
+        return await runQuery({ filters: { store, categories: category, validOn }, sort, limit, offset, minDiscountPct })
       } catch (err) {
         console.error('[mcp] get_deals', err)
         return errorResult('Nepodarilo sa načítať zľavy.')

@@ -1,10 +1,10 @@
-import { normalizeTextSearch } from '../utils/normalize'
 import type { SHOPNAME } from '../../prisma/generated/prisma/enums'
 import type { ProductPriceWhereInput } from '../../prisma/generated/prisma/models'
+import { relevanceScore, searchNameWhere, type MatchMode } from '../utils/search'
 
 // Pure query helpers for the MCP tools: no database access, so they are unit-testable.
 
-export type ProductSort = 'discount' | 'price' | 'validUntil' | 'leaflet'
+export type ProductSort = 'relevance' | 'discount' | 'price' | 'validUntil' | 'leaflet'
 
 // Prisma Decimal, or a plain number/string
 type DecimalLike = number | string | { toString(): string }
@@ -17,6 +17,9 @@ export type DiscountFields = {
 
 export type RankFields = DiscountFields & {
   id: number
+  storeName: SHOPNAME
+  searchName: string
+  validFrom: Date
   validUntil: Date
   page: number
 }
@@ -46,20 +49,16 @@ export const discountOf = (p: DiscountFields): number | null => {
 }
 
 export const buildWhere = (opts: {
-  query?: string
+  words?: string[]
+  matchMode?: MatchMode
   store?: SHOPNAME
   categories?: string[]
   validOn?: string
 }): ProductPriceWhereInput => {
   const where: ProductPriceWhereInput = { validUntil: { gte: startOfToday() } }
 
-  if (opts.query) {
-    // Every word must be in the name (AND): "rum bacardi" finds "Bacardi Carta Blanca rum"
-    const words = normalizeTextSearch(opts.query).split(' ').filter(Boolean)
-    if (words.length > 0) {
-      where.AND = words.map((w) => ({ searchName: { contains: w, mode: 'insensitive' as const } }))
-    }
-  }
+  // Every word must match (AND): "rum bacardi" finds "Bacardi Carta Blanca rum"
+  if (opts.words && opts.words.length > 0) where.AND = searchNameWhere(opts.words, opts.matchMode ?? 'word')
   if (opts.store) where.storeName = opts.store
   if (opts.categories && opts.categories.length > 0) where.category = { in: opts.categories }
   if (opts.validOn) {
@@ -70,17 +69,42 @@ export const buildWhere = (opts: {
 }
 
 /**
- * Filters by minimum discount and sorts. Used when the result depends on the derived discount,
- * which SQL cannot order by, so every matching offer is ranked in memory on minimal columns.
+ * The same offer can be stored more than once (a leaflet processed repeatedly). Keeps the first
+ * row per store + name + price + validity, so callers should pass rows in a stable order.
  */
-export const rankProducts = <T extends RankFields>(rows: T[], sort: ProductSort, minDiscountPct?: number): T[] => {
-  const withDiscount = rows.map((row) => ({ row, discount: discountOf(row) ?? -1 }))
-  const filtered =
-    minDiscountPct === undefined ? withDiscount : withDiscount.filter((x) => x.discount >= minDiscountPct)
+export const dedupeOffers = <T extends RankFields>(rows: T[]): T[] => {
+  const seen = new Set<string>()
+  return rows.filter((r) => {
+    const key = [r.storeName, r.searchName, Number(r.price), r.validFrom.getTime(), r.validUntil.getTime()].join('|')
+    if (seen.has(key)) return false
+    seen.add(key)
+    return true
+  })
+}
 
-  const compare: Record<ProductSort, (a: (typeof filtered)[number], b: (typeof filtered)[number]) => number> = {
+/**
+ * Filters by minimum discount and sorts in memory. Discount and relevance are derived values
+ * SQL cannot order by, so every matching offer is ranked here on minimal columns.
+ */
+export const rankProducts = <T extends RankFields>(
+  rows: T[],
+  sort: ProductSort,
+  opts: { minDiscountPct?: number; words?: string[] } = {},
+): T[] => {
+  const { minDiscountPct, words = [] } = opts
+  const scored = rows.map((row) => ({
+    row,
+    discount: discountOf(row) ?? -1,
+    relevance: sort === 'relevance' ? relevanceScore(row.searchName, words) : 0,
+  }))
+  const filtered = minDiscountPct === undefined ? scored : scored.filter((x) => x.discount >= minDiscountPct)
+
+  type Scored = (typeof scored)[number]
+  const byPrice = (a: Scored, b: Scored) => Number(a.row.price) - Number(b.row.price)
+  const compare: Record<ProductSort, (a: Scored, b: Scored) => number> = {
+    relevance: (a, b) => b.relevance - a.relevance || byPrice(a, b),
     discount: (a, b) => b.discount - a.discount,
-    price: (a, b) => Number(a.row.price) - Number(b.row.price),
+    price: byPrice,
     validUntil: (a, b) => a.row.validUntil.getTime() - b.row.validUntil.getTime(),
     leaflet: (a, b) => a.row.page - b.row.page,
   }
