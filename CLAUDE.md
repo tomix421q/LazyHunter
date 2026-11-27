@@ -1,0 +1,85 @@
+# LazyHunter
+
+Verejná bezplatná webka (`lazyhunter.eu`, UI len po slovensky), ktorá zbiera akciové ponuky z letákov šiestich reťazcov a umožňuje ich hľadať naprieč obchodmi a ukladať do nákupného zoznamu. Pojmy (lov, leták, ponuka…) sú v `GLOSSARY.md`.
+
+## Ako to funguje
+
+- **Server** (`server/`: Bun, Hono + `@hono/zod-openapi`, Prisma, Postgres):
+  - Nočný lov o 03:00 (`src/jobs/workers/index.ts`): Cheerio stiahne strany letáku z `<obchod>.akcneletaky.sk` → Gemini (Flex tier) z obrázka strany vyčíta produkty → Zod validácia → zápis `ProductPrice` → `sharp` vyreže fotku produktu do `public/uploads`.
+  - Cleanup o 00:15 maže expirované ponuky aj s fotkami. Histórie cien niet a je to zámer: app ukazuje len aktuálne akcie.
+  - Zlyhania lovu sa zapisujú do `ErrorNotifier`; zatiaľ sa čítajú ručne cez `prisma studio`.
+- **Klient** (`client/`: SvelteKit, Svelte 5, Tailwind, shadcn-svelte):
+  - API volá cez typovaný `openapi-fetch` (`$lib/api/openapiClient.ts`).
+  - Anonym prehliada všetky akcie; prihlásenie (better-auth, len Google a Facebook) treba iba na zoznamy.
+  - Položka zoznamu je snapshot (`savedName`, `savedPrice`, `savedStore`), aby prežila zmazanie ponuky.
+- **Produkcia:** VPS s Coolify, projekt `LazyHunter` → prostredie `production`, dve aplikácie z `Dockerfile`:
+  - `client` (base dir `/client`): `https://lazyhunter.eu`, `www` presmeruje na non-www.
+  - `server` (base dir `/server`): `https://api.lazyhunter.eu`.
+  - Cookie je na `.lazyhunter.eu`, aby ju zdieľal klient aj API. Cache rieši len prehliadač (`Cache-Control` 1 h + SWR).
+- **Jediný zdroj dát je `akcneletaky.sk`** (vedome prijaté riziko).
+
+## Komunikácia
+
+- V chate píš po slovensky, stručne a vecne. Pri každej zmene krátko vysvetli, prečo sa robí a čo zlepšuje.
+- Kód, názvy premenných a typov, komentáre a commity píš po anglicky.
+- Špecifikácie (`/to-spec`) a tikety v `.scratch/` píš po slovensky (názvy sekcií aj obsah); kódové identifikátory ostávajú v pôvodnom tvare.
+- Pri nových konceptoch alebo refaktoringu najprv navrhni smer a opýtaj sa; plošné zmeny, ktoré môžu rozbiť funkčnosť, aplikuj až po súhlase.
+
+## Príkazy a umiestnenie
+
+- Príkazy (bun, check, testy, prisma) spúšťaj vnútri príslušného podpriečinka: `cd client && bun run check`, `cd server && …`.
+- Kód je v `client/src/...` a `server/src/...`.
+
+## Databáza (guardrail)
+
+- Produkčný server pri každom štarte spúšťa `prisma db push`, takže zmena schémy sa na produkcii aplikuje sama pri deployi. Zmeny schémy preto rob **aditívne** (nové voliteľné stĺpce, defaulty, nové hodnoty enumu). Deštruktívnu zmenu (premenovanie, zmazanie, zmena typu) najprv ohlás a navrhni postup.
+- `server/.env` mieri na lokálnu dev DB. `db push`, migrácie a seed na nej spúšťaj až po súhlase v chate. Proti produkčnej DB nespúšťaj nič, čo zapisuje.
+- Čítanie, `bun run check` a testy bez DB sú povolené vždy.
+
+## Lov, AI a scraping
+
+- Lov (`runHuntJob`) a worker spúšťaj len po súhlase: každá strana letáku je platené volanie Gemini a lov zapisuje do DB.
+- Tempo scrapingu (`concurrency: 2`, pauza 2 s po strane) je zámerne šetrné voči `akcneletaky.sk`; meň ho len po dohode.
+- **Nový obchod:** hodnota do enumu `SHOPNAME` + `case` v `runHuntJob` s URL letáku (`<obchod>.akcneletaky.sk` a `img.akcneletaky.sk/<obchod>/letak`). Prompt je spoločný a klient berie obchody z `/api/availablestores`; špecifiká obchodu (napr. Lidl Plus pri `cardRequired`) patria do promptu.
+- **Kategórie:** enum `Category` je jediný zoznam. Prompt sa prispôsobí sám; v klientovi (`Categories.svelte`) doplň slovenský popis.
+
+## Kontrakt klient ↔ server
+
+- `client/src/lib/api/apiSchema.ts` je generovaný: po zmene Zod schém alebo rút na serveri ho pregeneruj cez `cd server && bun run apischema` (server musí bežať). Ručne ho needituj.
+- Verejnú cache (`Cache-Control: public`) dostávajú len verejné dáta; odpovede viazané na používateľa (`/api/list/*`, session) sú bez verejnej cache.
+
+## UI komponenty a dizajn
+
+- Pred vytvorením tabuľky, karty, modalu či selektora hľadaj existujúce riešenie a použi ho.
+- Základné prvky (button, input, dialog, command, popover…) ber zo shadcn v `$lib/components/ui/`. Tieto súbory sú generované, needituj ich; vlastné univerzálne prvky nad nimi patria do `$lib/components/atoms/`.
+- Komponenty organizuj podľa veľkosti: `atoms/` (prenositeľné stavebné kamene), `molecules/` (zložené celky), `organism/` (sekcie stránky).
+- Chýbajúci univerzálny komponent najprv navrhni v chate (rozhranie cez `$props()` alebo kompozícia cez snippets `{@render children()}`), až potom ho vytvor.
+- Farby len cez sémantické tokeny (`bg-card`, `bg-background`, `text-primary`, `text-muted-foreground`, `border-border`). Nová farba = nový token v `$lib/styles/layout.css`.
+- Téma je predvolene svetlá so zelenou `primary` a fontom Inter, s prepínačom na tmavú (`mode-watcher`).
+
+## Kód a review
+
+- Svelte 5 runy (`$state`, `$derived`, `$derived.by`, `$effect`, `$props`); stav odvodzuj cez `$derived`, `$effect` nechaj na skutočné vedľajšie efekty.
+- Striktný TypeScript: konkrétne typy namiesto `any`.
+- Pri review sleduj aj SEO a bezpečnosť verejného webu, appka je verejná.
+- Testy: `bun test` v top-level `tests/`, len na čistú logiku (`normalize`, `sanitazeRawDataFromAi`, Zod schémy), bez volaní Gemini a bez zápisu do DB.
+
+## Plánované (zatiaľ nerobiť)
+
+- Admin stránka pre `ErrorNotifier`.
+- Fuzzy vyhľadávanie produktov (vzor: `toFuzzyPattern` v projekte Scrapify, `Scrapify/src/lib/utils/serverHelp.ts`). Dnes sa hľadá cez `contains` na `searchName` bez diakritiky.
+- Ďalšie typy zoznamov (`UserList.type`), napr. obľúbené.
+
+## Agent skills
+
+### Issue tracker
+
+Issues and specs live as markdown files under `.scratch/`. See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+Default five-label vocabulary (`needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`), recorded as a `Status:` line in ticket files. See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context: one `GLOSSARY.md` + `docs/adr/` at the repo root. See `docs/agents/domain.md`.
