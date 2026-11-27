@@ -123,6 +123,11 @@
 			{:else}
 				<Heart class="stroke-destructive {isSaving ? 'animate-pulse' : ''}" />
 			{/if}
+			<!-- <Heart 
+        class="stroke-destructive stroke-3 transition-all duration-150 ease-in
+               {activeListId ? 'fill-destructive' : 'fill-transparent'} 
+               {isSaving ? 'animate-pulse' : ''}" 
+      /> -->
 		</Button>
 	</form>
 
