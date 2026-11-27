@@ -8,7 +8,7 @@ import { list_Route } from './routes/listsRoutes.ts'
 import { serveStatic } from 'hono/bun'
 import leafletsService_Route from './routes/leafletRoutes'
 import { auth } from './utils/auth.ts'
-import { mcpHandler, mcpRateLimit } from './mcp/mcpServer.ts'
+import { mcpHandler, mcpMethodNotAllowed, mcpRateLimit } from './mcp/mcpServer.ts'
 
 const app = new Hono()
 const api = new OpenAPIHono()
@@ -33,8 +33,9 @@ app.use(
 app.use('/uploads/*', serveStatic({ root: './public', rewriteRequestPath: (path) => path }))
 app.on(['POST', 'GET'], '/api/auth/*', (c: any) => auth.handler(c.req.raw))
 
-//! MCP (Claude connector) – read-only prístup k zľavám
-app.all('/mcp', mcpRateLimit, mcpHandler)
+//! MCP (Claude connector): read-only access to current deals
+app.post('/mcp', mcpRateLimit, mcpHandler)
+app.on(['GET', 'DELETE'], '/mcp', mcpMethodNotAllowed)
 api.doc('/doc', {
   openapi: '3.0.0',
   info: {

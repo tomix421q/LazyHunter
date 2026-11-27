@@ -3,44 +3,32 @@ import { StreamableHTTPTransport } from '@hono/mcp'
 import type { Context, MiddlewareHandler } from 'hono'
 import { z } from 'zod'
 import { prisma } from '../db/db'
-import { normalizeTextSearch } from '../utils/normalize'
 import { Category, SHOPNAME } from '../../prisma/generated/prisma/enums'
 import type { ProductPriceWhereInput } from '../../prisma/generated/prisma/models'
+import { buildWhere, discountOf, rankProducts, type ProductSort } from './productQuery'
 
 //
-// MCP server pre LazyHunter – read-only prístup k aktuálnym zľavám.
-// Endpoint: /mcp (Streamable HTTP, stateless). Pripája sa ako custom connector v Claude.
+// LazyHunter MCP server: read-only access to current deals.
+// Endpoint: POST /mcp (Streamable HTTP, stateless). Added in Claude as a custom connector.
 //
 
-const STORES = Object.values(SHOPNAME) as [string, ...string[]]
-const CATEGORIES = Object.values(Category) as [string, ...string[]]
+const STORES = Object.values(SHOPNAME)
 
 const MAX_LIMIT = 200
-const SORT_SCAN_LIMIT = 3000 // max riadkov na triedenie podľa zľavy v pamäti
+// Safety cap for ranking by discount in memory. Only 6 small columns are read per offer, so this
+// is well above the expected number of active offers; `rankingCapped` in the output flags a hit.
+const RANK_SCAN_LIMIT = 20_000
 
-const storeSchema = z.enum(STORES).describe('Obchod: ' + STORES.join(', '))
-const categorySchema = z.enum(CATEGORIES)
-
-// Aktívne = platnosť ešte neskončila (vrátane letákov, ktoré začnú platiť neskôr)
-const startOfToday = () => {
-  const d = new Date()
-  d.setHours(0, 0, 0, 0)
-  return d
-}
+const storeSchema = z.enum(SHOPNAME).describe('Obchod: ' + STORES.join(', '))
+const categorySchema = z.enum(Category)
+// A real calendar date (rejects e.g. 2026-02-31), so Prisma never gets an Invalid Date
+const dateSchema = z.iso.date()
 
 const toDate = (d: Date) => d.toISOString().slice(0, 10)
 
 type ProductRow = Awaited<ReturnType<typeof prisma.productPrice.findMany>>[number]
 
-const discountOf = (p: ProductRow): number | null => {
-  const price = Number(p.price)
-  const original = p.originalPrice != null ? Number(p.originalPrice) : null
-  if (original && original > price) return Math.round((1 - price / original) * 100)
-  const parsed = p.discountPercentage ? parseInt(p.discountPercentage.replace(/[^\d]/g, ''), 10) : NaN
-  return Number.isFinite(parsed) ? parsed : null
-}
-
-// Kompaktný tvar produktu – šetrí tokeny, obsahuje všetko podstatné na porovnanie
+// Compact product shape: saves tokens, keeps everything needed to compare offers
 const formatProduct = (p: ProductRow) => ({
   id: p.id,
   name: p.productName,
@@ -67,66 +55,60 @@ const errorResult = (message: string) => ({
   isError: true,
 })
 
-const buildWhere = (opts: {
-  query?: string
-  store?: string
-  categories?: string[]
-  validOn?: string
-}): ProductPriceWhereInput => {
-  const where: ProductPriceWhereInput = { validUntil: { gte: startOfToday() } }
+// `pageSize` is how many results this page covers. It can exceed `rows.length` when offers were
+// deleted between the ranking and the page query, so hasMore stays correct for the next offset.
+const pageResult = (opts: { total: number; offset: number; pageSize: number; rows: ProductRow[]; extra?: object }) =>
+  result({
+    total: opts.total,
+    returned: opts.rows.length,
+    offset: opts.offset,
+    nextOffset: opts.offset + opts.pageSize,
+    hasMore: opts.offset + opts.pageSize < opts.total,
+    ...opts.extra,
+    products: opts.rows.map(formatProduct),
+  })
 
-  if (opts.query) {
-    // Každé slovo musí byť v názve (AND) – "rum bacardi" nájde "Bacardi Carta Blanca rum"
-    const words = normalizeTextSearch(opts.query).split(' ').filter(Boolean)
-    if (words.length > 0) {
-      where.AND = words.map((w) => ({ searchName: { contains: w, mode: 'insensitive' as const } }))
-    }
-  }
-  if (opts.store) where.storeName = opts.store as SHOPNAME
-  if (opts.categories && opts.categories.length > 0) where.category = { in: opts.categories }
-  if (opts.validOn) {
-    const day = new Date(opts.validOn + 'T00:00:00')
-    const dayEnd = new Date(opts.validOn + 'T23:59:59')
-    where.validFrom = { lte: dayEnd }
-    where.validUntil = { gte: day }
-  }
-  return where
-}
+const runQuery = async (opts: {
+  where: ProductPriceWhereInput
+  sort: ProductSort
+  limit: number
+  offset: number
+  minDiscountPct?: number
+}) => {
+  const { where, sort, limit, offset, minDiscountPct } = opts
 
-const runQuery = async (
-  where: ProductPriceWhereInput,
-  sort: 'discount' | 'price' | 'validUntil' | 'leaflet',
-  limit: number,
-  offset: number,
-) => {
-  const total = await prisma.productPrice.count({ where })
-
-  let rows: ProductRow[]
-  if (sort === 'discount') {
-    // discountPercentage je string → triedime v pamäti
-    const all = await prisma.productPrice.findMany({ where, take: SORT_SCAN_LIMIT })
-    rows = all
-      .map((p) => ({ p, d: discountOf(p) ?? -1 }))
-      .sort((a, b) => b.d - a.d)
-      .slice(offset, offset + limit)
-      .map((x) => x.p)
-  } else {
+  if (sort !== 'discount' && minDiscountPct === undefined) {
     const orderBy =
       sort === 'price'
         ? { price: 'asc' as const }
         : sort === 'validUntil'
           ? { validUntil: 'asc' as const }
           : { page: 'asc' as const }
-    rows = await prisma.productPrice.findMany({ where, orderBy, skip: offset, take: limit })
+    const [total, rows] = await Promise.all([
+      prisma.productPrice.count({ where }),
+      prisma.productPrice.findMany({ where, orderBy: [orderBy, { id: 'asc' }], skip: offset, take: limit }),
+    ])
+    return pageResult({ total, offset, pageSize: rows.length, rows })
   }
 
-  return {
-    total,
-    returned: rows.length,
-    offset,
-    hasMore: offset + rows.length < total,
-    products: rows.map(formatProduct),
-  }
+  // The discount is derived (price vs. originalPrice, or the discountPercentage text), so SQL
+  // cannot order or filter by it. Rank all matching offers on minimal columns, then load one page.
+  const candidates = await prisma.productPrice.findMany({
+    where,
+    select: { id: true, price: true, originalPrice: true, discountPercentage: true, validUntil: true, page: true },
+    orderBy: { id: 'asc' },
+    take: RANK_SCAN_LIMIT,
+  })
+  const ranked = rankProducts(candidates, sort, minDiscountPct)
+  const pageIds = ranked.slice(offset, offset + limit).map((p) => p.id)
+
+  const rows = await prisma.productPrice.findMany({ where: { id: { in: pageIds } } })
+  const byId = new Map(rows.map((r) => [r.id, r]))
+  const ordered = pageIds.map((id) => byId.get(id)).filter((r): r is ProductRow => r !== undefined)
+
+  const extra = candidates.length === RANK_SCAN_LIMIT ? { rankingCapped: true } : undefined
+  if (extra) console.warn(`[mcp] discount ranking hit RANK_SCAN_LIMIT (${RANK_SCAN_LIMIT})`)
+  return pageResult({ total: ranked.length, offset, pageSize: pageIds.length, rows: ordered, extra })
 }
 
 export const createMcpServer = () => {
@@ -145,9 +127,7 @@ export const createMcpServer = () => {
         query: z.string().min(1).describe('Názov alebo časť názvu, napr. "rum", "maslo", "kava jacobs"'),
         store: storeSchema.optional(),
         category: z.array(categorySchema).optional().describe('Filtrovať na kategórie'),
-        validOn: z
-          .string()
-          .regex(/^\d{4}-\d{2}-\d{2}$/)
+        validOn: dateSchema
           .optional()
           .describe('Len produkty platné v daný deň (YYYY-MM-DD). Bez toho vráti aktuálne aj budúce letáky.'),
         sort: z.enum(['price', 'discount', 'validUntil', 'leaflet']).default('price'),
@@ -159,7 +139,7 @@ export const createMcpServer = () => {
     async ({ query, store, category, validOn, sort, limit, offset }) => {
       try {
         const where = buildWhere({ query, store, categories: category, validOn })
-        return result(await runQuery(where, sort, limit, offset))
+        return await runQuery({ where, sort, limit, offset })
       } catch (err) {
         console.error('[mcp] search_products', err)
         return errorResult('Nepodarilo sa načítať produkty.')
@@ -174,12 +154,12 @@ export const createMcpServer = () => {
       description:
         'Vráti aktuálne zľavy bez hľadania podľa názvu – podľa obchodu a/alebo kategórie. ' +
         'Vhodné na "čo je tento týždeň v akcii v Lidli" alebo "najväčšie zľavy na mäso". ' +
-        'Pri veľkom počte výsledkov stránkuj cez offset (hasMore). Ceny sú v EUR.',
+        'Pri veľkom počte výsledkov stránkuj: ďalšia strana je offset = nextOffset, kým hasMore je true. Ceny sú v EUR.',
       inputSchema: {
         store: storeSchema.optional(),
         category: z.array(categorySchema).optional(),
         minDiscountPct: z.number().int().min(0).max(100).optional().describe('Len produkty s aspoň takouto zľavou v %'),
-        validOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+        validOn: dateSchema.optional(),
         sort: z.enum(['discount', 'price', 'validUntil', 'leaflet']).default('discount'),
         limit: z.number().int().min(1).max(MAX_LIMIT).default(50),
         offset: z.number().int().min(0).default(0),
@@ -189,27 +169,7 @@ export const createMcpServer = () => {
     async ({ store, category, minDiscountPct, validOn, sort, limit, offset }) => {
       try {
         const where = buildWhere({ store, categories: category, validOn })
-        if (minDiscountPct === undefined) return result(await runQuery(where, sort, limit, offset))
-
-        // filter podľa % zľavy – počíta sa v pamäti
-        const all = await prisma.productPrice.findMany({ where, take: SORT_SCAN_LIMIT })
-        const filtered = all.filter((p) => (discountOf(p) ?? -1) >= minDiscountPct)
-        const sorted =
-          sort === 'price'
-            ? filtered.sort((a, b) => Number(a.price) - Number(b.price))
-            : sort === 'validUntil'
-              ? filtered.sort((a, b) => a.validUntil.getTime() - b.validUntil.getTime())
-              : sort === 'leaflet'
-                ? filtered.sort((a, b) => a.page - b.page)
-                : filtered.sort((a, b) => (discountOf(b) ?? -1) - (discountOf(a) ?? -1))
-        const page = sorted.slice(offset, offset + limit)
-        return result({
-          total: filtered.length,
-          returned: page.length,
-          offset,
-          hasMore: offset + page.length < filtered.length,
-          products: page.map(formatProduct),
-        })
+        return await runQuery({ where, sort, limit, offset, minDiscountPct })
       } catch (err) {
         console.error('[mcp] get_deals', err)
         return errorResult('Nepodarilo sa načítať zľavy.')
@@ -266,19 +226,17 @@ export const createMcpServer = () => {
 }
 
 //
-// Jednoduchý in-memory rate limit pre verejný endpoint
+// Simple in-memory rate limit for the public endpoint
 const RATE_WINDOW_MS = 60_000
 const RATE_MAX = Number(process.env.MCP_RATE_LIMIT_PER_MIN) || 120
 const hits = new Map<string, { count: number; reset: number }>()
 
 export const mcpRateLimit: MiddlewareHandler = async (c, next) => {
-  // IP berieme len z hlavičiek, ktoré nastavuje reverse proxy (Coolify/Traefik prepisuje X-Real-Ip).
-  // Z X-Forwarded-For berieme POSLEDNÚ položku – tú pridala naša proxy, prvé si môže klient podvrhnúť.
-  // cf-connecting-ip zámerne nie: pred serverom nie je Cloudflare, takže by ju vedel nastaviť ktokoľvek.
+  // Client IP only from headers the reverse proxy sets (Coolify/Traefik overwrites X-Real-Ip).
+  // From X-Forwarded-For take the LAST entry: our proxy appends it, earlier ones are client-controlled.
+  // No cf-connecting-ip: there is no Cloudflare in front, so anyone could set it.
   const ip =
-    c.req.header('x-real-ip')?.trim() ||
-    c.req.header('x-forwarded-for')?.split(',').at(-1)?.trim() ||
-    'unknown'
+    c.req.header('x-real-ip')?.trim() || c.req.header('x-forwarded-for')?.split(',').at(-1)?.trim() || 'unknown'
   const now = Date.now()
   const entry = hits.get(ip)
   if (!entry || entry.reset < now) {
@@ -290,10 +248,17 @@ export const mcpRateLimit: MiddlewareHandler = async (c, next) => {
   await next()
 }
 
-// Stateless: nový server + transport pre každý request (žiadne zdieľané sessiony)
+// Stateless: a fresh server + transport per request (no shared sessions)
 export const mcpHandler = async (c: Context) => {
   const server = createMcpServer()
   const transport = new StreamableHTTPTransport({ sessionIdGenerator: undefined, enableJsonResponse: true })
   await server.connect(transport)
   return transport.handleRequest(c)
 }
+
+// Stateless mode has no server-initiated messages and no sessions: a GET would open an SSE stream
+// that idles until the timeout, and DELETE has nothing to end. Answer both with 405 per the MCP spec.
+export const mcpMethodNotAllowed = (c: Context) =>
+  c.json({ jsonrpc: '2.0', error: { code: -32000, message: 'Method not allowed.' }, id: null }, 405, {
+    Allow: 'POST',
+  })
