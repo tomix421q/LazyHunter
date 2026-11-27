@@ -3,7 +3,7 @@ import type { PageServerLoad } from './$types';
 import { openapi } from '$lib/api/openapiClient';
 import { PUBLIC_API_URL } from '$env/static/public';
 
-export const load = (async ({ url, params, setHeaders, depends, request }) => {
+export const load = (async ({ url, params, setHeaders, depends, request, isDataRequest }) => {
 	depends('app:user-lists');
 
 	let mergedUserList: any[] = [];
@@ -49,20 +49,38 @@ export const load = (async ({ url, params, setHeaders, depends, request }) => {
 		}
 	};
 
-	const res = await fetch(`${PUBLIC_API_URL}/api/list/all`, {
-		method: 'GET',
-		headers: {
-			'Content-Type': 'application/json',
-			Cookie: request.headers.get('cookie') ?? ''
-		},
-		cache: 'no-store'
-	});
-	if (res.ok && res.status !== 401) {
-		const result = await res.json();
-		if (result.ok) {
-			mergedUserList = result.data.flatMap((list: any) => list.items);
+	const fetchUserLists = async () => {
+		const res = await fetch(`${PUBLIC_API_URL}/api/list/all`, {
+			method: 'GET',
+			headers: {
+				'Content-Type': 'application/json',
+				Cookie: request.headers.get('cookie') ?? ''
+			},
+			cache: 'no-store'
+		});
+		if (res.ok && res.status !== 401) {
+			const result = await res.json();
+			if (result.ok) {
+				mergedUserList = result.data.flatMap((list: any) => list.items);
+			}
 		}
+	};
+
+	// Produkty a zoznamy sa načítavajú paralelne
+	const productsPromise = fetchProducts();
+	const listsPromise = fetchUserLists();
+
+	// Prvé načítanie stránky (SSR): počkáme na produkty, aby boli priamo v HTML
+	// (Google, AI asistenti, náhľady linkov, funguje aj bez JS).
+	// Klientská navigácia (kategória, strana, hľadanie): streamujeme ako doteraz → spinner.
+	let products: Awaited<typeof productsPromise> | undefined;
+	if (!isDataRequest) {
+		const [productsResult] = await Promise.allSettled([productsPromise, listsPromise]);
+		// pri chybe spojenia necháme promise → zobrazí sa {:catch} v +page.svelte
+		if (productsResult.status === 'fulfilled') products = productsResult.value;
 	}
+
+	await listsPromise;
 
 	// const res = fetch(`${PUBLIC_API_URL}/api/list/all`, {
 	// 	method: 'GET',
@@ -82,7 +100,7 @@ export const load = (async ({ url, params, setHeaders, depends, request }) => {
 	return {
 		searchQuery: searchStr,
 		userProductsList: mergedUserList,
-		productsPromise: fetchProducts()
+		productsPromise: products ?? productsPromise
 	};
 }) satisfies PageServerLoad;
 
