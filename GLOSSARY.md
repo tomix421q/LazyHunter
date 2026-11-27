@@ -11,4 +11,6 @@ Doménové pojmy LazyHunteru. V kóde, tiketoch a návrhoch používaj tieto ná
 - **Kategória** (`Category`): jedna z pevného zoznamu kategórií, ktorú AI priradí ponuke (inak `OSTATNE`).
 - **Zoznam** (`UserList`): zoznam prihláseného používateľa daného typu (`type`, dnes `shoppingList`); jeden na používateľa a typ.
 - **Položka zoznamu** (`UserListItem`): snapshot ponuky v zozname (`savedName`, `savedPrice`, `savedStore`). Prežije zmazanie ponuky, väzba `productPriceId` sa vtedy vynuluje.
+- **Konektor** (MCP): verejný read-only endpoint `/mcp`, cez ktorý Claude hľadá v aktuálnych ponukách.
+- **Hľadanie podľa začiatku slova / časti slova** (`MatchMode` `word` / `substring`): predvolený a záložný režim vyhľadávania podľa názvu.
 - **Cleanup**: denná údržba o 00:15, ktorá maže expirované ponuky aj ich fotky.

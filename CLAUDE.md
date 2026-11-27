@@ -16,7 +16,13 @@ Verejná bezplatná webka (`lazyhunter.eu`, UI len po slovensky), ktorá zbiera 
   - `client` (base dir `/client`): `https://lazyhunter.eu`, `www` presmeruje na non-www.
   - `server` (base dir `/server`): `https://api.lazyhunter.eu`.
   - Cookie je na `.lazyhunter.eu`, aby ju zdieľal klient aj API. Cache rieši len prehliadač (`Cache-Control` 1 h + SWR).
+- **MCP konektor pre Claude:** `POST https://api.lazyhunter.eu/mcp`, len na čítanie a bez prihlásenia (`server/src/mcp/`). Vyhľadávanie podľa názvu je spoločné pre web aj MCP (`server/src/utils/search.ts`): každé slovo musí byť začiatkom slova v názve, ak nič nenájde, hľadá časť slova. Detaily a rozhodnutia sú v `.scratch/mcp-konektor/spec.md`.
 - **Jediný zdroj dát je `akcneletaky.sk`** (vedome prijaté riziko).
+
+## História a rozhodnutia
+
+- Každá väčšia zmena má priečinok `.scratch/<feature>/` so `spec.md`: cieľ, ako to funguje, rozhodnutia a prečo, tabuľka commitov a otvorené tikety v `issues/`. Pred prácou na existujúcej funkcii si prečítaj jej `spec.md`.
+- Po dokončení zmeny dopíš do `spec.md` riadok do tabuľky História a uprav rozhodnutia alebo tikety, ktoré sa zmenili.
 
 ## Komunikácia
 
@@ -67,7 +73,8 @@ Verejná bezplatná webka (`lazyhunter.eu`, UI len po slovensky), ktorá zbiera 
 ## Plánované (zatiaľ nerobiť)
 
 - Admin stránka pre `ErrorNotifier`.
-- Fuzzy vyhľadávanie produktov (vzor: `toFuzzyPattern` v projekte Scrapify, `Scrapify/src/lib/utils/serverHelp.ts`). Dnes sa hľadá cez `contains` na `searchName` bez diakritiky.
+- Tolerancia preklepov vo vyhľadávaní cez `pg_trgm` (`.scratch/mcp-konektor/issues/02-preklepy-pg-trgm.md`). `toFuzzyPattern` zo Scrapify sa sem nehodí, lebo hľadanie uvoľňuje.
+- Oprava duplicitných ponúk z opakovaného lovu (`.scratch/mcp-konektor/issues/01-duplicity-v-love.md`).
 - Ďalšie typy zoznamov (`UserList.type`), napr. obľúbené.
 
 ## Agent skills
