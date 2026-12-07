@@ -50,6 +50,43 @@
 	--sidebar-accent-foreground: oklch(0.15 0 0);
 	--sidebar-border: oklch(0.9 0 0);
 	--sidebar-ring: oklch(0.55 0.12 145);
+	/* Category groups: pastel tile + darker stroke of the same hue */
+	--cat-fresh: oklch(0.93 0.06 150);
+	--cat-fresh-foreground: oklch(0.52 0.15 150);
+	--cat-pantry: oklch(0.94 0.07 90);
+	--cat-pantry-foreground: oklch(0.55 0.12 70);
+	--cat-frozen: oklch(0.93 0.05 235);
+	--cat-frozen-foreground: oklch(0.52 0.15 245);
+	--cat-treats: oklch(0.93 0.05 0);
+	--cat-treats-foreground: oklch(0.55 0.18 5);
+	--cat-diet: oklch(0.94 0.05 175);
+	--cat-diet-foreground: oklch(0.53 0.1 180);
+	--cat-drugstore: oklch(0.93 0.05 300);
+	--cat-drugstore-foreground: oklch(0.52 0.16 300);
+	--cat-home: oklch(0.93 0.06 55);
+	--cat-home-foreground: oklch(0.56 0.15 50);
+	--cat-none: oklch(0.93 0 0);
+	--cat-none-foreground: oklch(0.5 0 0);
+}
+
+/* Dark category tiles: muted dark tint + light stroke (rest of the dark theme is not defined yet) */
+.dark {
+	--cat-fresh: oklch(0.3 0.05 150);
+	--cat-fresh-foreground: oklch(0.85 0.08 150);
+	--cat-pantry: oklch(0.3 0.05 85);
+	--cat-pantry-foreground: oklch(0.87 0.08 85);
+	--cat-frozen: oklch(0.3 0.05 240);
+	--cat-frozen-foreground: oklch(0.85 0.07 240);
+	--cat-treats: oklch(0.3 0.05 5);
+	--cat-treats-foreground: oklch(0.85 0.07 5);
+	--cat-diet: oklch(0.3 0.04 178);
+	--cat-diet-foreground: oklch(0.85 0.06 178);
+	--cat-drugstore: oklch(0.3 0.05 300);
+	--cat-drugstore-foreground: oklch(0.85 0.07 300);
+	--cat-home: oklch(0.3 0.05 55);
+	--cat-home-foreground: oklch(0.86 0.08 55);
+	--cat-none: oklch(0.3 0 0);
+	--cat-none-foreground: oklch(0.85 0 0);
 }
 
 @theme inline {
@@ -93,6 +130,22 @@
 	--color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
 	--color-sidebar-border: var(--sidebar-border);
 	--color-sidebar-ring: var(--sidebar-ring);
+	--color-cat-fresh: var(--cat-fresh);
+	--color-cat-fresh-foreground: var(--cat-fresh-foreground);
+	--color-cat-pantry: var(--cat-pantry);
+	--color-cat-pantry-foreground: var(--cat-pantry-foreground);
+	--color-cat-frozen: var(--cat-frozen);
+	--color-cat-frozen-foreground: var(--cat-frozen-foreground);
+	--color-cat-treats: var(--cat-treats);
+	--color-cat-treats-foreground: var(--cat-treats-foreground);
+	--color-cat-diet: var(--cat-diet);
+	--color-cat-diet-foreground: var(--cat-diet-foreground);
+	--color-cat-drugstore: var(--cat-drugstore);
+	--color-cat-drugstore-foreground: var(--cat-drugstore-foreground);
+	--color-cat-home: var(--cat-home);
+	--color-cat-home-foreground: var(--cat-home-foreground);
+	--color-cat-none: var(--cat-none);
+	--color-cat-none-foreground: var(--cat-none-foreground);
 }
 
 @layer base {

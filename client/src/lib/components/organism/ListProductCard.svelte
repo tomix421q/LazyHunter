@@ -9,6 +9,8 @@
 	import { storeCountry, storeLabel } from '$lib/utils/stores';
 	import { formatLocalPrice } from '$lib/utils/localPrice';
 	import TapTooltip from '$lib/components/atoms/TapTooltip.svelte';
+	import CategoryIcon from '$lib/components/atoms/CategoryIcon.svelte';
+	import { categoryInfo } from '$lib/utils/categories';
 
 	let { product }: { product: any } = $props();
 
@@ -98,8 +100,9 @@
 					{/if}
 				</p>
 				{#if product.productPriceId}
-					<p class="text-[10px] text-muted-foreground sm:text-[11px]">
-						{product.productPrice!.category?.split('_').join(' ')}
+					<p class="mt-1 flex items-center gap-1.5 text-[11px] text-muted-foreground sm:text-xs">
+						<CategoryIcon category={product.productPrice!.category} size={22} />
+						{categoryInfo(product.productPrice!.category).label}
 					</p>
 				{/if}
 				<p class="text-md mt-2 line-clamp-3 leading-5 font-extrabold text-chart-3 sm:text-xl">

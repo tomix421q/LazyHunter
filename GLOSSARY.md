@@ -12,6 +12,7 @@ Doménové pojmy LazyHunteru. V kóde, tiketoch a návrhoch používaj tieto ná
 - **Spracovaný leták** (`LeafletsDate`): značka, že leták obchodu s danými dátumami už prešiel lovom (aspoň 80 % strán úspešne); lov ho pri ďalšom behu preskočí.
 - **Chyba lovu** (`ErrorNotifier`): záznam o zlyhaní niektorého kroku lovu (`ERRORTYPE`: Cheerio, AI model, zápis do DB, Zod, výrez, mazanie).
 - **Kategória** (`Category`): jedna z pevného zoznamu kategórií, ktorú AI priradí ponuke (inak `OSTATNE`).
+- **Skupina kategórií**: jedna zo 7 skupín vo filtri (Čerstvé, Trvanlivé, Mrazené…) s vlastnou pastelovou farbou; existuje len v UI, server ju nepozná.
 - **Zoznam** (`UserList`): zoznam prihláseného používateľa daného typu (`type`, dnes `shoppingList`); jeden na používateľa a typ.
 - **Položka zoznamu** (`UserListItem`): snapshot ponuky v zozname (`savedName`, `savedPrice`, `savedStore`). Prežije zmazanie ponuky, väzba `productPriceId` sa vtedy vynuluje.
 - **Konektor** (MCP): verejný read-only endpoint `/mcp`, cez ktorý Claude hľadá v aktuálnych ponukách.

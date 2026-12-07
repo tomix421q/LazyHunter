@@ -5,7 +5,6 @@
 	import Button from '../ui/button/button.svelte';
 	import Input from '../ui/input/input.svelte';
 	import { fade } from 'svelte/transition';
-	import Categories from '../molecules/Categories.svelte';
 	import { Badge } from '$lib/components/ui/badge';
 	import { storeCountry, storeLabel, storeLogo, type StoreName } from '$lib/utils/stores';
 

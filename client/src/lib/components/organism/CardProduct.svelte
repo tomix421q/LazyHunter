@@ -14,6 +14,8 @@
 	import TapTooltip from '$lib/components/atoms/TapTooltip.svelte';
 	import { storeCountry, storeLabel } from '$lib/utils/stores';
 	import { formatLocalPrice } from '$lib/utils/localPrice';
+	import CategoryIcon from '$lib/components/atoms/CategoryIcon.svelte';
+	import { categoryInfo } from '$lib/utils/categories';
 
 	type ProductType = components['schemas']['Product'];
 
@@ -167,8 +169,9 @@
 					>{whenActionEnd(item.validFrom, item.validUntil)}</span
 				>
 			</p>
-			<p class="text-[10px] text-muted-foreground sm:text-[11px]">
-				{item.category?.split('_').join(' ')}
+			<p class="mt-1 flex items-center gap-1.5 text-[11px] text-muted-foreground sm:text-xs">
+				<CategoryIcon category={item.category} size={22} />
+				{categoryInfo(item.category).label}
 			</p>
 		</section>
 

@@ -50,7 +50,7 @@ Verejná bezplatná webka (`lazyhunter.eu`, UI len po slovensky), ktorá zbiera 
 - Tempo scrapingu (`concurrency: 2`, pauza 2 s po strane) je zámerne šetrné voči zdrojom letákov; meň ho len po dohode.
 - **Nový obchod:** hodnota do enumu `SHOPNAME` + záznam v `leafletSources` (`server/src/services/leafletSources/index.ts`), pre akcneletaky stačí `akcneletakySource('<obchod>')`. Iný web = nová implementácia `LeafletSource` (obchod → zoznam letákov); leták v inej mene než EUR nastaví `currency` zdroja (mena v `LOCAL_CURRENCIES`). Prompt je spoločný a klient berie obchody z `/api/availablestores`; špecifiká obchodu (napr. Lidl Plus pri `cardRequired`) patria do `STORE_NOTES` v `server/src/services/aiExtraction.ts`.
 - **Prompt a odpoveď AI** (`aiExtraction.ts`): Zod `AiRawProductSchema` ide do Gemini ako `responseJsonSchema` a zároveň validuje odpoveď. Model zaradí každý produkt do `offerType`; ukladajú sa len `DISCOUNT` a `PROMO` (reklamy, ilustrácie a bežné ceny nie). Pevné hodnoty (obchod, leták, strana, dátumy) dopĺňa server.
-- **Kategórie:** enum `Category` je jediný zoznam. Prompt sa prispôsobí sám; v klientovi (`Categories.svelte`) doplň slovenský popis.
+- **Kategórie:** enum `Category` je jediný zoznam. Prompt sa prispôsobí sám; v klientovi doplň slovenský názov a skupinu v `$lib/utils/categories.ts` a ikonu v `$lib/utils/categoryIcons.ts` (bez nich `bun run check` zlyhá, keď sa po `apischema` objaví nová hodnota).
 
 ## Kontrakt klient ↔ server
 

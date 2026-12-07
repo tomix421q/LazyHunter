@@ -5,11 +5,11 @@
 	import { page } from '$app/state';
 	import Separator from '$lib/components/ui/separator/separator.svelte';
 	import { Frown, Loader, X } from '@lucide/svelte';
-	import { globalStatesStore, listProductStore } from '$lib/store.svelte';
+	import { listProductStore } from '$lib/store.svelte';
 	import type { ListType } from '$lib/utils/types';
 	import { onMount } from 'svelte';
 	import Categories from '$lib/components/molecules/Categories.svelte';
-	import { slide } from 'svelte/transition';
+	import { Button } from '$lib/components/ui/button';
 	import { storeLabel, type StoreName } from '$lib/utils/stores';
 
 	export type ListItemInfo = {
@@ -22,6 +22,16 @@
 
 	let params = $derived(page.params.shop?.toLowerCase());
 	let userItemsList = $derived(listProductStore.items);
+
+	let hasCategoryFilter = $derived(page.url.searchParams.has('category'));
+	// Same listing without the category filter, from the first page
+	let withoutCategoryHref = $derived.by(() => {
+		const query = new URLSearchParams(page.url.searchParams);
+		query.delete('category');
+		query.delete('page');
+		const qs = query.toString();
+		return `${page.url.pathname}${qs ? `?${qs}` : ''}`;
+	});
 
 	$effect(() => {
 		if (data.userProductsList) {
@@ -39,30 +49,15 @@
 <main class="relative px-2 sm:px-4">
 	<article class="mb-2 min-h-screen justify-between tracking-wider md:flex-col md:text-xl">
 		<!-- FILTER -->
-		<section class="mb-3 flex flex-col justify-between *:items-center sm:flex-row sm:items-end">
-			<!-- Shop && category-->
-			<div class="max-sm:mb-2">
-				<div class="flex space-x-1 text-xs *:uppercase sm:*:text-sm">
-					<h2 class="text-muted-foreground">Zľavy obchod:</h2>
-					<h2 class="font-extrabold tracking-wider text-primary">
-						{params === 'all' || !params
-							? 'Vsetky dostupne'
-							: storeLabel(params.toUpperCase() as StoreName)}
-					</h2>
-				</div>
-				{#if globalStatesStore.selectedCategoriesStore.length > 0}
-					<div
-						transition:slide
-						class="flex flex-wrap space-x-1 text-xs *:uppercase max-sm:mt-1 sm:*:text-sm"
-					>
-						<h2 class="text-muted-foreground">Zvolene kategorie:</h2>
-						<h2 class="flex flex-wrap font-extrabold tracking-wider text-primary">
-							{#each globalStatesStore.selectedCategoriesStore as cat}
-								<span class="text-primary">{cat}, </span>
-							{/each}
-						</h2>
-					</div>
-				{/if}
+		<section class="mb-3 flex flex-col gap-4">
+			<!-- Shop -->
+			<div class="flex space-x-1 text-xs *:uppercase sm:*:text-sm">
+				<h2 class="text-muted-foreground">Zľavy obchod:</h2>
+				<h2 class="font-extrabold tracking-wider text-primary">
+					{params === 'all' || !params
+						? 'Vsetky dostupne'
+						: storeLabel(params.toUpperCase() as StoreName)}
+				</h2>
 			</div>
 			<!-- Category -->
 			<Categories />
@@ -104,7 +99,16 @@
 						>
 					</div>
 				{/if}
-				{#if result.data?.data.length === 0}
+				{#if result.data?.data.length === 0 && hasCategoryFilter}
+					<div class="mx-auto mt-12 flex w-fit max-w-md flex-col items-center gap-4 text-center lg:mt-24">
+						<p class="text-lg font-bold text-foreground lg:text-2xl">
+							V tejto kategórii teraz nie sú žiadne akcie.
+						</p>
+						<Button href={withoutCategoryHref} variant="outline" class="h-11 px-5">
+							Zrušiť filter
+						</Button>
+					</div>
+				{:else if result.data?.data.length === 0}
 					<div
 						class="mx-auto mt-12 flex w-fit flex-col items-center drop-shadow-sm drop-shadow-destructive lg:mt-36"
 					>

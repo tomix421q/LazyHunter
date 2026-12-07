@@ -1,6 +1,5 @@
 export const globalStatesStore = $state({
-	isCategoryFilterOpen: false,
-	selectedCategoriesStore: [] as String[]
+	isCategoryFilterOpen: false
 });
 class OpenListManager {
 	activeId = $state<number | null>(null);

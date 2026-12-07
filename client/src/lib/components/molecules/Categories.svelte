@@ -1,116 +1,117 @@
 <script lang="ts">
-	import { globalStatesStore } from '$lib/store.svelte';
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
-	import * as Popover from '$lib/components/ui/popover';
-	import * as Command from '$lib/components/ui/command';
-	import { Check, ChevronsUpDown, Search, TextSearch, X } from '@lucide/svelte';
-	import { cn } from '$lib/utils';
-	import { Category } from '$lib/utils/types';
-	import { Button } from '../ui/button';
+	import { X } from '@lucide/svelte';
+	import { slide } from 'svelte/transition';
+	import CategoryIcon from '$lib/components/atoms/CategoryIcon.svelte';
+	import CategoryTile from '$lib/components/molecules/CategoryTile.svelte';
+	import CategorySheet from '$lib/components/molecules/CategorySheet.svelte';
+	import {
+		CATEGORY_GROUPS,
+		categoriesInGroup,
+		categoryInfo,
+		initialGroup,
+		parseCategoryParam,
+		selectedInGroup,
+		toCategoryParam,
+		toggleCategory,
+		type CategoryGroupId,
+		type CategoryKey
+	} from '$lib/utils/categories';
 
-	let open = $state(false);
-	let triggerRef = $state<HTMLButtonElement>(null!);
-	let selected = $state<string[]>(page.url.searchParams.get('category')?.split(',') || []);
+	// The URL is the source of truth for the selection (shareable, survives reload)
+	let selected = $derived(parseCategoryParam(page.url.searchParams.get('category')));
 
-	function toggleItemCategory(slug: string) {
-		if (selected.includes(slug)) {
-			selected = selected.filter((s) => s !== slug);
-		} else {
-			selected = [...selected, slug];
-		}
-	}
+	// Group whose categories show in the second row; "all" = no second row
+	let openGroup = $state<CategoryGroupId | 'all'>(
+		initialGroup(parseCategoryParam(page.url.searchParams.get('category')))
+	);
 
-	function applyFilter() {
+	function applyCategories(next: CategoryKey[]) {
 		const params = new URLSearchParams(page.url.searchParams);
-		params.delete('category');
-		if (selected.length > 0) {
-			params.set('category', selected.join(','));
-		}
-		const newUrl = `${page.url.pathname}?${params.toString()}`;
-		goto(newUrl, { keepFocus: true, noScroll: true });
+		const value = toCategoryParam(next);
+		if (value) params.set('category', value);
+		else params.delete('category');
+		// A new filter starts on the first page of results
+		params.delete('page');
+		const query = params.toString();
+		goto(`${page.url.pathname}${query ? `?${query}` : ''}`, { keepFocus: true, noScroll: true });
 	}
 
-	$effect(() => {
-		const currentCategoryParam = page.url.searchParams.get('category');
-		selected = currentCategoryParam ? currentCategoryParam.split(',') : [];
-	});
-	$effect(() => {
-		globalStatesStore.selectedCategoriesStore = selected;
-	});
-
-	// $inspect(globalStatesStore.selectedCategoriesStore);
+	function clearAll() {
+		openGroup = 'all';
+		applyCategories([]);
+	}
 </script>
 
-<div class=" flex gap-1 sm:flex-row sm:items-center">
-	<Popover.Root bind:open>
-		<Popover.Trigger bind:ref={triggerRef}>
-			{#snippet child({ props })}
-				<Button
-					{...props}
-					variant="outline"
-					role="combobox"
-					aria-expanded={open}
-					class="justify-between rounded-md border-2 border-primary shadow-2xl drop-shadow-2xl sm:w-[220px]!"
-				>
-					{#if selected.length === 0}
-						Vyberte kategórie...
-					{:else if selected.length === 1}
-						<!-- {selected[0]} -->
-						Vybrané kategórie ({selected.length})
-					{:else}
-						Vybrané kategórie ({selected.length})
-					{/if}
-					<ChevronsUpDown class="ml-2 size-4 shrink-0 stroke-primary" />
-				</Button>
-			{/snippet}
-		</Popover.Trigger>
+<div class="flex flex-col gap-3">
+	<!-- Desktop: groups, then the categories of the open group -->
+	<nav aria-label="Kategórie" class="hidden flex-col gap-3 md:flex">
+		<div class="flex flex-wrap gap-2">
+			<CategoryTile
+				group="all"
+				label="Všetko"
+				pressed={openGroup === 'all' && selected.length === 0}
+				class="w-[84px]"
+				onclick={clearAll}
+			/>
+			{#each CATEGORY_GROUPS as group (group.id)}
+				<CategoryTile
+					group={group.id}
+					label={group.label}
+					pressed={openGroup === group.id}
+					count={selectedInGroup(selected, group.id)}
+					class="w-[84px]"
+					onclick={() => (openGroup = group.id)}
+				/>
+			{/each}
+		</div>
 
-		<Popover.Content class="w-[220px] p-0.5">
-			<Command.Root>
-				<Command.Input placeholder="Hľadať kategóriu..." class="text-base sm:text-sm" />
-				<Command.Empty>Nenašla sa žiadna kategória.</Command.Empty>
-				<Command.Group class="mt-1 max-h-[220px] overflow-y-auto **:text-xs! **:font-semibold">
-					{#each Object.values(Category)
-						.filter((val) => isNaN(Number(val)))
-						.sort((a, b) => {
-							const aSelected = selected.includes(String(a));
-							const bSelected = selected.includes(String(b));
-							if (aSelected && !bSelected) return -1;
-							if (!aSelected && bSelected) return 1;
-							return String(a).localeCompare(String(b));
-						}) as cat}
-						<Command.Item
-							value={String(cat)}
-							onSelect={() => toggleItemCategory(String(cat))}
-							class={`flex cursor-pointer items-center justify-between`}
-						>
-							<span class="lowercase first-letter:uppercase">{cat}</span>
-							<Check
-								class={cn(
-									'h-4 w-4 text-primary',
-									selected.includes(String(cat)) ? 'opacity-100' : 'opacity-0'
-								)}
-							/>
-						</Command.Item>
-					{/each}
-				</Command.Group>
-			</Command.Root>
-		</Popover.Content>
-	</Popover.Root>
+		{#if openGroup !== 'all'}
+			<div
+				transition:slide={{ duration: 200 }}
+				class="flex flex-wrap gap-2 rounded-2xl border border-border bg-card p-3"
+			>
+				{#each categoriesInGroup(openGroup) as cat (cat.key)}
+					<CategoryTile
+						category={cat.key}
+						label={cat.label}
+						pressed={selected.includes(cat.key)}
+						size={48}
+						class="w-[84px]"
+						onclick={() => applyCategories(toggleCategory(selected, cat.key))}
+					/>
+				{/each}
+			</div>
+		{/if}
+	</nav>
 
-	<Button onclick={applyFilter} variant="default" size="icon"><Search /></Button>
+	<!-- Mobile: bottom sheet -->
+	<div class="md:hidden">
+		<CategorySheet {selected} onApply={applyCategories} />
+	</div>
+
+	<!-- Selected categories -->
 	{#if selected.length > 0}
-		<Button
-			variant="destructive"
-			size="icon"
-			class="stroke-1"
-			onclick={() => {
-				selected = [];
-				applyFilter();
-			}}
-		>
-			<X />
-		</Button>
+		<div class="flex flex-wrap items-center gap-2" transition:slide={{ duration: 150 }}>
+			{#each selected as key (key)}
+				{@const info = categoryInfo(key)}
+				<button
+					type="button"
+					aria-label="Odstrániť filter {info.label}"
+					class="flex h-9 items-center gap-1.5 rounded-full border border-primary bg-primary/10 py-0 pr-2.5 pl-1 text-sm font-semibold text-primary"
+					onclick={() => applyCategories(toggleCategory(selected, key))}
+				>
+					<CategoryIcon category={key} size={26} />
+					{info.label}
+					<X class="size-3.5" strokeWidth={2.5} />
+				</button>
+			{/each}
+			<button
+				type="button"
+				class="h-9 px-2 text-sm text-muted-foreground underline underline-offset-2"
+				onclick={clearAll}>Zrušiť výber</button
+			>
+		</div>
 	{/if}
 </div>
