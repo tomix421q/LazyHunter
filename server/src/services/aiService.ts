@@ -1,12 +1,15 @@
-import { GoogleGenAI, ServiceTier, Type } from '@google/genai'
+import { GoogleGenAI, ServiceTier } from '@google/genai'
 
 import { prisma } from '../db/db'
 import { type AiVisionInput, type AiVisionResult } from '../types/types'
-import { Category, SHOPNAME } from '../../prisma/generated/prisma/enums'
+import { SHOPNAME } from '../../prisma/generated/prisma/enums'
 import { normalizeTextSearch } from '../utils/normalize'
 import type { AiProduct } from '../schemas/huntJobSchema'
+import { aiResponseJsonSchema, buildShopPrompt, parseAiResponse } from './aiExtraction'
 
 const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY, apiVersion: 'v1alpha' })
+
+const toIsoDay = (date: Date) => date.toISOString().split('T')[0]!
 
 export const aiService = {
   visionImageWithAi: async ({
@@ -19,21 +22,12 @@ export const aiService = {
   }: AiVisionInput): Promise<AiVisionResult> => {
     try {
       const base64Image = imageBuffer.toString('base64')
-      const fromStr = validFrom instanceof Date ? validFrom.toISOString().split('T')[0] : String(validFrom)
-      const untilStr = validUntil instanceof Date ? validUntil.toISOString().split('T')[0] : String(validUntil)
-      let prompt = ''
-
-      if (fromStr && untilStr) {
-        prompt = Shop_prompt({
-          storeName: storeName as SHOPNAME,
-          fromStr: fromStr,
-          untilStr: untilStr,
-          page: page,
-          leafletId: leafletId,
-        })
-      } else {
-        throw new Error(`🥺 Cherio nasiel zle datumy: ${fromStr} az ${untilStr}`)
-      }
+      const prompt = buildShopPrompt({
+        storeName,
+        page,
+        fromStr: toIsoDay(validFrom),
+        untilStr: toIsoDay(validUntil),
+      })
 
       const result = await ai.models.generateContent({
         model: 'gemini-3-flash-preview',
@@ -46,28 +40,33 @@ export const aiService = {
             },
           },
         ],
-        config: { httpOptions: { timeout: 60000 }, responseMimeType: 'application/json', serviceTier: ServiceTier.FLEX },
+        config: {
+          httpOptions: { timeout: 60000 },
+          responseMimeType: 'application/json',
+          responseJsonSchema: aiResponseJsonSchema,
+          serviceTier: ServiceTier.FLEX,
+        },
       })
 
       const responseText = result.text
       if (!responseText) throw new Error('Nedostali sme textovú odpoveď z API')
-      const rawProducts = JSON.parse(responseText)
 
-      // Sanitaze
-      const validProducts = rawProducts
-        .map((p: any) => {
-          const sanitized = aiService.sanitazeRawDataFromAi(p)
-          if (sanitized) {
-            sanitized.searchName = normalizeTextSearch(sanitized.productName)
-          }
-          return sanitized
-        })
-        .filter(Boolean) as AiProduct[]
-
-      return {
-        products: validProducts,
-        success: true,
+      const { products, skippedNotOffers, invalid, garbled } = parseAiResponse(responseText, {
+        storeName,
+        leafletId,
+        page,
+        validFrom,
+        validUntil,
+      })
+      if (garbled > 0) {
+        // Corrupted diacritics would break search; fail the page so the hunt retries it
+        return { products: [], success: false, error: `Poskodeny text v ${garbled} produktoch (diakritika)` }
       }
+      if (skippedNotOffers > 0 || invalid > 0) {
+        console.log(`Strana ${page}: ${products.length} akcii, ${skippedNotOffers} reklam/beznych cien, ${invalid} neplatnych`)
+      }
+
+      return { products, success: true }
     } catch (error: any) {
       const isOverloaded =
         error.status === 503 || error.status === 429 || error.message?.includes('503') || error.message?.includes('429')
@@ -81,45 +80,6 @@ export const aiService = {
       console.error('❌ Chyba v aiService:', error)
       return { products: [], success: false, error: error.message || 'Neznama chyba pri analyze obrazu' }
     }
-  },
-  sanitazeRawDataFromAi: (product: AiProduct) => {
-    const parsePrice = (val: any) => {
-      if (!val) return null
-      const num = parseFloat(
-        String(val)
-          .replace(',', '.')
-          .replace(/[^0-9.]/g, ''),
-      )
-      return isNaN(num) ? null : num
-    }
-
-    const finalPrice = parsePrice(product.price)
-    const originalPrice = parsePrice(product.originalPrice)
-    if (!finalPrice || !product.productName) return null
-
-    const cleanedItem: AiProduct = {
-      storeName: product.storeName as SHOPNAME,
-      leafletId: product.leafletId.toString(),
-      productName: String(product.productName).trim(),
-      price: finalPrice,
-      isAction: true,
-      category: product.category || 'N/A',
-      cardRequired: product.cardRequired ? Boolean(product.cardRequired) : false,
-      validFrom: new Date(product.validFrom),
-      validUntil: new Date(product.validUntil),
-      page: Number(product.page),
-      originalPrice: originalPrice,
-      discountPercentage: product.discountPercentage ? String(product.discountPercentage) : null,
-      unit: product.unit ? String(product.unit) : null,
-      amount: product.amount ? String(product.amount) : null,
-      unitPrice: product.unitPrice ? String(product.unitPrice) : null,
-      moreInfo: product.moreInfo ? String(product.moreInfo) : null,
-
-      box_2d: Array.isArray(product.box_2d) && product.box_2d.length === 4 ? product.box_2d : null,
-      linkToPhoto: null,
-    }
-
-    return cleanedItem
   },
   saveToDb: async ({ products }: { products: AiProduct[] }) => {
     if (products.length === 0) return
@@ -137,7 +97,7 @@ export const aiService = {
       })
       return result
     } catch (error) {
-      prisma.errorNotifier.create({
+      await prisma.errorNotifier.create({
         data: {
           shopName: products[0]!.storeName as SHOPNAME,
           errorType: 'DBWRITE',
@@ -148,44 +108,4 @@ export const aiService = {
       console.error(`❌ Chyba pri ukladani do db ${leaflet}:`, error)
     }
   },
-}
-
-function Shop_prompt({
-  storeName,
-  leafletId,
-  fromStr,
-  untilStr,
-  page,
-}: {
-  storeName: SHOPNAME
-  leafletId: string
-  fromStr: string
-  untilStr: string
-  page: number
-}): string {
-  const CATEGORIES_LIST = Object.values(Category)
-  return `
-   ÚLOHA: Analyzuj leták obchodu ${storeName} a extrahuj dáta o produktoch.
-        
-    Pre každý relevantný produkt nájdi a zapíš:
-    - "productName": Presný názov z letáku (napr. "Pilos Maslo 250g").
-    - "price": Aktuálna cena ako číslo (napr. 1.29).
-    - "originalPrice": Preškrtnutá cena (ak existuje).
-    - "discountPercentage": Ak pise o kolko percent je zlavneny produkt zapis to napriklad: -26% alebo ak vidis staru cenu vypocitaj percentualny rozdiel.
-    - "cardRequired": true, ak je cena podmienená vernostnou kartou/aplikáciou (napr. Lidl Plus).
-    - "category": Vyber presne jednu kategóriu z tohto zoznamu: [ ${CATEGORIES_LIST} ]. Ak nevieš, použi OSTATNE.
-    - "unit": Mnozstvo, napriklad 200 ml alebo 500 g pripadne dlzka,sirka,priemer.
-    - "amount": Pocet kusov v baleni.
-    - "unitPrice": Cena za jednotku, napriklad 3.48 €/l alebo 5,32 €/100 ml.
-    - "moreInfo": Krátka poznámka (napr. "Max. 6ks na osobu" alebo "Pri kúpe 2ks").
-    - "validFrom", "validUntil": Použi "${fromStr}" a "${untilStr}", ak v letáku neuvidíš iný špecifický dátum pre daný produkt.
-    - "box_2d": [ymin, xmin, ymax, xmax] (0-1000). 
-  * TARGET CORE: Zameraj sa na stred produktu obrazku.Orez iba obrazok nic okolo neho! Sustred sa aby okolo obrazka produktu nebol ziadny priestor.
-
-
-      FIXNÉ HODNOTY (Vždy použi tieto):
-    - leafletId: ${leafletId}
-    - storeName: ${storeName}
-    - page: ${page}
-  `
 }

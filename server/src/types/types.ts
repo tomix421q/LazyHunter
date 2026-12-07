@@ -22,8 +22,8 @@ export type AiVisionInput = {
   imageBuffer: Buffer
   storeName: SHOPNAME
   leafletId: string
-  validFrom: Date | null
-  validUntil: Date | null
+  validFrom: Date
+  validUntil: Date
   page: number
 }
 

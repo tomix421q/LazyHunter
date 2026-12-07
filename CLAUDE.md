@@ -46,7 +46,8 @@ Verejná bezplatná webka (`lazyhunter.eu`, UI len po slovensky), ktorá zbiera 
 
 - Lov (`runHuntJob`) a worker spúšťaj len po súhlase: každá strana letáku je platené volanie Gemini a lov zapisuje do DB.
 - Tempo scrapingu (`concurrency: 2`, pauza 2 s po strane) je zámerne šetrné voči `akcneletaky.sk`; meň ho len po dohode.
-- **Nový obchod:** hodnota do enumu `SHOPNAME` + záznam v `leafletSources` (`server/src/services/leafletSources/index.ts`), pre akcneletaky stačí `akcneletakySource('<obchod>')`. Iný web = nová implementácia `LeafletSource` (obchod → zoznam letákov). Prompt je spoločný a klient berie obchody z `/api/availablestores`; špecifiká obchodu (napr. Lidl Plus pri `cardRequired`) patria do promptu.
+- **Nový obchod:** hodnota do enumu `SHOPNAME` + záznam v `leafletSources` (`server/src/services/leafletSources/index.ts`), pre akcneletaky stačí `akcneletakySource('<obchod>')`. Iný web = nová implementácia `LeafletSource` (obchod → zoznam letákov). Prompt je spoločný a klient berie obchody z `/api/availablestores`; špecifiká obchodu (napr. Lidl Plus pri `cardRequired`) patria do `STORE_NOTES` v `server/src/services/aiExtraction.ts`.
+- **Prompt a odpoveď AI** (`aiExtraction.ts`): Zod `AiRawProductSchema` ide do Gemini ako `responseJsonSchema` a zároveň validuje odpoveď. Model zaradí každý produkt do `offerType`; ukladajú sa len `DISCOUNT` a `PROMO` (reklamy, ilustrácie a bežné ceny nie). Pevné hodnoty (obchod, leták, strana, dátumy) dopĺňa server.
 - **Kategórie:** enum `Category` je jediný zoznam. Prompt sa prispôsobí sám; v klientovi (`Categories.svelte`) doplň slovenský popis.
 
 ## Kontrakt klient ↔ server
@@ -79,7 +80,7 @@ Verejná bezplatná webka (`lazyhunter.eu`, UI len po slovensky), ktorá zbiera 
 - Svelte 5 runy (`$state`, `$derived`, `$derived.by`, `$effect`, `$props`); stav odvodzuj cez `$derived`, `$effect` nechaj na skutočné vedľajšie efekty.
 - Striktný TypeScript: konkrétne typy namiesto `any`.
 - Pri review sleduj aj SEO a bezpečnosť verejného webu, appka je verejná.
-- Testy: `bun test` v top-level `tests/`, len na čistú logiku (`normalize`, `sanitazeRawDataFromAi`, Zod schémy), bez volaní Gemini a bez zápisu do DB.
+- Testy: `bun test` v top-level `tests/`, len na čistú logiku (`normalize`, `parseAiResponse`/`toAiProduct`, parsery letákov na uloženom HTML, Zod schémy), bez volaní Gemini a bez zápisu do DB.
 
 ## Plánované (zatiaľ nerobiť)
 
