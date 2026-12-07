@@ -3,6 +3,7 @@ import { z } from 'zod'
 import type { Leaflet, LeafletSource, LeafletSourceResult } from './types'
 
 const SITE_URL = 'https://www.gazetkipromocyjne.net'
+const SITE_ORIGIN = new URL(SITE_URL).origin
 export const MAX_PAGES_PER_LEAFLET = 120
 
 // Only the main grocery leaflets; each has ~90 pages and every page is a paid Gemini call
@@ -73,11 +74,18 @@ export function parseGazetkiHtml(html: string, allowedTitles: string[]): Leaflet
       pageSrcs = pageSrcs.slice(0, MAX_PAGES_PER_LEAFLET)
     }
 
+    // Page URLs come from third-party HTML: the hunt downloads only images from the site itself
+    const imagesUrl = pageSrcs.map((src) => new URL(src, SITE_URL))
+    if (imagesUrl.some((url) => url.origin !== SITE_ORIGIN)) {
+      warnings.push(`Letak "${title}" (${ariaLabel}): strana mimo ${SITE_ORIGIN}, preskakujem letak`)
+      return
+    }
+
     leaflets.push({
       leafletId,
       validFrom,
       validUntil,
-      imagesUrl: pageSrcs.map((src) => new URL(src, SITE_URL).href),
+      imagesUrl: imagesUrl.map((url) => url.href),
     })
   })
 

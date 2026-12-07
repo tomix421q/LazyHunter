@@ -70,6 +70,17 @@ describe('parseGazetkiHtml', () => {
     expect(warnings).toHaveLength(1)
   })
 
+  test('skips a leaflet with a page outside the site', () => {
+    const source = html.replace(
+      '\\/wp-content\\/uploads\\/pdf\\/cache\\/4__6b10888bf0343\\/2.jpg',
+      'https:\\/\\/example.com\\/4__6b10888bf0343\\/2.jpg',
+    )
+    const { leaflets, warnings } = parse(source)
+
+    expect(leaflets.map((l) => l.leafletId)).toEqual(['4__6b1596a7d9fb8'])
+    expect(warnings).toEqual([expect.stringContaining('strana mimo')])
+  })
+
   test('fails when no allowed leaflet is current', () => {
     const result = parseGazetkiHtml(html, ['Biedronka Home'])
     expect(result.ok).toBe(false)

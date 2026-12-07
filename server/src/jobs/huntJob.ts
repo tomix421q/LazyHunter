@@ -59,7 +59,22 @@ export async function runHuntJob(shopName: SHOPNAME, trial?: HuntTrial) {
     console.warn(`⚠️ [${shopName}] ${warning}`)
   }
 
-  // Leaflets not in EUR: one rate for the whole hunt, before any paid Gemini call
+  // Leaflets already hunted are matched by shop + dates
+  const pendingLeaflets: Leaflet[] = []
+  for (const leaflet of sourceResult.leaflets) {
+    const existingLeaflet = await prisma.leafletsDate.findFirst({
+      where: { shopName: shopName, validFrom: leaflet.validFrom, validUntil: leaflet.validUntil },
+    })
+    if (existingLeaflet) {
+      console.log(`Letak pre ${shopName} (${formatLeafletDates(leaflet)}) uz mame. Preskakujem lov!`)
+      continue
+    }
+    pendingLeaflets.push(leaflet)
+  }
+  if (pendingLeaflets.length === 0) return
+
+  // Leaflets not in EUR: one rate for the whole hunt, before any paid Gemini call.
+  // Only when there is something to hunt, so an ECB outage on a quiet night logs nothing.
   let exchangeRate: LeafletCurrency | undefined
   if (source.currency) {
     const rateResult = await getExchangeRate(source.currency)
@@ -82,7 +97,7 @@ export async function runHuntJob(shopName: SHOPNAME, trial?: HuntTrial) {
   }
 
   const hunted: LeafletHuntResult[] = []
-  for (const leaflet of sourceResult.leaflets) {
+  for (const leaflet of pendingLeaflets) {
     const result = await huntLeaflet(shopName, leaflet, exchangeRate, trial)
     if (!result) continue
     hunted.push(result)
@@ -98,9 +113,12 @@ export async function runHuntJob(shopName: SHOPNAME, trial?: HuntTrial) {
   }
 }
 
+const formatLeafletDates = (leaflet: Leaflet) =>
+  `${leaflet.validFrom.toISOString().split('T')[0]} - ${leaflet.validUntil.toISOString().split('T')[0]}`
+
 /**
- * Hunts one leaflet unless it was already hunted (matched by shop + dates). Pages with offers from an earlier,
- * unfinished hunt are skipped; the leaflet is recorded as hunted only when enough pages succeeded.
+ * Hunts one leaflet not hunted yet. Pages with offers from an earlier, unfinished hunt are skipped;
+ * the leaflet is recorded as hunted only when enough pages succeeded.
  */
 async function huntLeaflet(
   shopName: SHOPNAME,
@@ -110,19 +128,8 @@ async function huntLeaflet(
 ): Promise<LeafletHuntResult | undefined> {
   let savedPages = 0
   let savedProducts = 0
-  const leafletDates = `${leaflet.validFrom.toISOString().split('T')[0]} - ${leaflet.validUntil.toISOString().split('T')[0]}`
+  const leafletDates = formatLeafletDates(leaflet)
 
-  const existingLeaflet = await prisma.leafletsDate.findFirst({
-    where: {
-      shopName: shopName,
-      validFrom: leaflet.validFrom,
-      validUntil: leaflet.validUntil,
-    },
-  })
-  if (existingLeaflet) {
-    console.log(`Letak pre ${shopName} (${leafletDates}) uz mame. Preskakujem lov!`)
-    return
-  }
   if (leaflet.imagesUrl.length === 0) {
     await prisma.errorNotifier.create({
       data: {
