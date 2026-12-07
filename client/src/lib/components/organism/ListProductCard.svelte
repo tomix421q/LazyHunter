@@ -5,8 +5,12 @@
 	import { Loader, toast } from 'svelte-sonner';
 	import { PUBLIC_API_URL } from '$env/static/public';
 	import { fly } from 'svelte/transition';
+	import { Badge } from '$lib/components/ui/badge';
+	import { storeCountry, storeLabel } from '$lib/utils/stores';
 
 	let { product }: { product: any } = $props();
+
+	let country = $derived(storeCountry(product.savedStore));
 
 	let productImage = $state('/noImg.png');
 	let isRemoving = $state(false);
@@ -72,7 +76,11 @@
 			<!-- First col -->
 			<div class="flex w-full flex-col text-muted">
 				<p class="text-[10px] font-bold tracking-tight text-muted-foreground sm:text-[11px]">
-					<span class="tracking-wider text-chart-1 capitalize">{product.savedStore} ·</span>
+					<span class="tracking-wider text-chart-1">{storeLabel(product.savedStore)}</span>
+					{#if country}
+						<Badge variant="outline" class="h-4 px-1 text-[9px]">{country}</Badge>
+					{/if}
+					<span class="text-chart-1">·</span>
 					{#if product.productPriceId}
 						<span class="text-destructive uppercase"
 							>{whenActionEnd(

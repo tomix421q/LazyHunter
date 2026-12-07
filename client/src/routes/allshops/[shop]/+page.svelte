@@ -10,6 +10,7 @@
 	import { onMount } from 'svelte';
 	import Categories from '$lib/components/molecules/Categories.svelte';
 	import { slide } from 'svelte/transition';
+	import { storeLabel, type StoreName } from '$lib/utils/stores';
 
 	export type ListItemInfo = {
 		id: string;
@@ -44,7 +45,9 @@
 				<div class="flex space-x-1 text-xs *:uppercase sm:*:text-sm">
 					<h2 class="text-muted-foreground">Zľavy obchod:</h2>
 					<h2 class="font-extrabold tracking-wider text-primary">
-						{params === 'all' ? 'Vsetky dostupne' : params}
+						{params === 'all' || !params
+							? 'Vsetky dostupne'
+							: storeLabel(params.toUpperCase() as StoreName)}
 					</h2>
 				</div>
 				{#if globalStatesStore.selectedCategoriesStore.length > 0}

@@ -10,6 +10,10 @@
 	import type { components } from '$lib/api/apiSchema';
 	import type { ListType } from '$lib/utils/types';
 	import { Heart, Loader } from '@lucide/svelte';
+	import { Badge } from '$lib/components/ui/badge';
+	import TapTooltip from '$lib/components/atoms/TapTooltip.svelte';
+	import { storeCountry, storeLabel } from '$lib/utils/stores';
+	import { formatLocalPrice } from '$lib/utils/localPrice';
 
 	type ProductType = components['schemas']['Product'];
 
@@ -58,6 +62,9 @@
 
 		return `${diffToEnd} dni do konca`;
 	}
+
+	let country = $derived(storeCountry(item.storeName));
+	let localPriceText = $derived(formatLocalPrice(item));
 
 	$effect(() => {
 		productImage = item.linkToPhoto ? `${PUBLIC_API_URL}${item.linkToPhoto}` : '/noImg.png';
@@ -151,7 +158,11 @@
 		<!-- Header -->
 		<section class="flex flex-col justify-between text-muted">
 			<p class="text-[10px] font-bold tracking-tight text-muted-foreground sm:text-[11px]">
-				<span class="tracking-wider text-chart-1 capitalize">{item.storeName} ·</span>
+				<span class="tracking-wider text-chart-1">{storeLabel(item.storeName)}</span>
+				{#if country}
+					<Badge variant="outline" class="h-4 px-1 text-[9px]">{country}</Badge>
+				{/if}
+				<span class="text-chart-1">·</span>
 				<span class="text-destructive uppercase"
 					>{whenActionEnd(item.validFrom, item.validUntil)}</span
 				>
@@ -163,12 +174,23 @@
 
 		<!-- Name Core -->
 		<section class="mt-1.5 h-full sm:mt-4">
-			<p
-				class="line-clamp-3 text-sm leading-5 font-extrabold text-chart-3 sm:text-xl"
-				title={item.productName}
-			>
-				{item.productName}
-			</p>
+			{#if item.translatedName}
+				<TapTooltip
+					text={item.translatedName}
+					title={item.productName}
+					class="text-sm leading-5 font-extrabold text-chart-3 sm:text-xl"
+				>
+					<!-- Clamp inside the button: line-clamp on a <button> is unreliable in Safari -->
+					<span class="line-clamp-3">{item.productName}</span>
+				</TapTooltip>
+			{:else}
+				<p
+					class="line-clamp-3 text-sm leading-5 font-extrabold text-chart-3 sm:text-xl"
+					title={item.productName}
+				>
+					{item.productName}
+				</p>
+			{/if}
 			<div class="text-xs font-normal text-muted-foreground sm:text-sm">
 				<p>
 					<span>
@@ -184,7 +206,15 @@
 			<div class="relative mt-4 w-full gap-0.5 max-sm:flex">
 				<div class="flex items-end justify-between">
 					<h1 class="text-xl font-extrabold text-destructive font-stretch-150% sm:text-3xl">
-						{item.price}<span class=" text-lg font-normal text-destructive">&euro;</span>
+						{#if localPriceText}
+							<!-- EUR is an approximate conversion; the shop charges the local price -->
+							<TapTooltip text={localPriceText}>
+								<span class="font-normal">&asymp;</span>
+								{item.price}<span class=" text-lg font-normal text-destructive">&euro;</span>
+							</TapTooltip>
+						{:else}
+							{item.price}<span class=" text-lg font-normal text-destructive">&euro;</span>
+						{/if}
 					</h1>
 					<p class="absolute right-0 text-xs font-extrabold sm:text-sm">
 						{item.discountPercentage}
@@ -192,6 +222,7 @@
 				</div>
 
 				<p class="line-through decoration-destructive decoration-[2px] max-sm:text-sm">
+					{#if localPriceText && item.originalPrice}&asymp;{/if}
 					{item.originalPrice}
 				</p>
 			</div>

@@ -6,8 +6,10 @@
 	import Input from '../ui/input/input.svelte';
 	import { fade } from 'svelte/transition';
 	import Categories from '../molecules/Categories.svelte';
+	import { Badge } from '$lib/components/ui/badge';
+	import { storeCountry, storeLabel, storeLogo, type StoreName } from '$lib/utils/stores';
 
-	let { stores } = $props();
+	let { stores }: { stores: StoreName[] } = $props();
 
 	let pathName = $derived(page.params.shop);
 	let searchValue = $state(page.url.searchParams.get('search') || '');
@@ -64,14 +66,17 @@
 			<h4 class="font-semibold md:text-lg">Vsetko</h4>
 		</Button>
 		{#each stores as store}
-			{@const storeCapitalize : string = store.charAt(0) + store.slice(1).toLowerCase()}
+			{@const country = storeCountry(store)}
 			<Button
 				class={`relative flex h-auto flex-col overflow-hidden p-2  ${pathName === store ? 'bg-gradient-to-br from-chart-2/90 to-chart-2/30' : ''}`}
 				href={`/allshops/${store}${searchValue ? '?search=' + searchValue : ''}`}
 				variant="link"
 			>
-				<img class={imgCard_style} src={`/stores/${storeCapitalize}Logo.png`} alt="logo obchodu" />
-				<h4 class="font-semibold md:text-lg">{storeCapitalize}</h4>
+				{#if country}
+					<Badge class="absolute top-1 right-1">{country}</Badge>
+				{/if}
+				<img class={imgCard_style} src={storeLogo(store)} alt="logo obchodu" />
+				<h4 class="font-semibold md:text-lg">{storeLabel(store)}</h4>
 			</Button>
 		{/each}
 	</section>

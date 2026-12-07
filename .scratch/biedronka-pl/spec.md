@@ -23,7 +23,7 @@ Slováci pri poľských hraniciach (autor aj známi) chodia nakupovať do poľsk
   - V `price` a `originalPrice` je vždy EUR, takže zoradenie, zľavy, zoznam aj MCP fungujú bez zmeny.
   - Nové voliteľné stĺpce `ProductPrice`: `localPrice`, `localOriginalPrice`, `localCurrency` (`PLN`), `exchangeRate` a `translatedName`.
   - Ak ECB nie je dostupná, použije sa posledný kurz z DB a zapíše sa `ErrorNotifier`. Ak žiadny kurz neexistuje, lov `BIEDRONKA_PL` sa zastaví ešte pred volaním Gemini.
-  - Dátum kurzu v tooltipe je dátum lovu (`createdAt`), bez ďalšieho stĺpca.
+  - Kurz a jeho dátum sa na webe neukazujú; kurz je v `exchangeRate` pre MCP, dátum lovu je `createdAt`.
 - **Prompt (špecifiká Biedronky PL):**
   - `productName` ostane po poľsky a `translatedName` je slovenský preklad z toho istého volania.
   - Ceny „z kartą Moja Biedronka“ a ceny v aplikácii nastavia `cardRequired = true` (ako Lidl Plus).
@@ -31,7 +31,7 @@ Slováci pri poľských hraniciach (autor aj známi) chodia nakupovať do poľsk
 - **Mena letáku** je vlastnosť zdroja (`LeafletSource.currency`), nie obchodu: gazetkipromocyjne.net je poľský web, akcneletaky.sk je v EUR.
 - **Hľadanie:** `searchName` obsahuje poľský aj slovenský názov, takže „maslo“ nájde „Masło“ (web aj MCP).
 - **Web:**
-  - Cena sa zobrazí ako `≈ 2,35 €` s tooltipom „9,99 zł · kurz 4,449 (4. 12.)“, na mobile po ťuknutí.
+  - Cena sa zobrazí ako `≈ 2,35 €` s tooltipom „9,99 zł“ (bez kurzu), na mobile po ťuknutí.
   - Slovenský preklad názvu je v tooltipe nad poľským názvom.
 - **Nákupný zoznam:** nové voliteľné `savedLocalPrice` a `savedLocalCurrency` v `UserListItem`.
 - **MCP:** ponuka má navyše `localPrice`, `localCurrency`, `exchangeRate` a `translatedName`; popis nástrojov hovorí, že EUR je prepočet a v obchode sa platí v PLN.
@@ -42,6 +42,7 @@ Slováci pri poľských hraniciach (autor aj známi) chodia nakupovať do poľsk
 - **Oficiálny web biedronka.pl nepoužívame:** dá sa (zoznam `/pl/gazetki` → UUID z `galleryLeaflet.init("…")` → `leaflet-api.prod.biedronka.cloud/api/leaflets/<uuid>?ctx=web` → `images_mobile`, PNG 1146×1800), ale API je nezdokumentované, chýba koniec platnosti a podmienky webu obmedzujú kopírovanie na osobné použitie. Ostáva ako záloha.
 - **Prepočet pri love, nie pri čítaní:** leták platí asi týždeň, takže zmrazený kurz stačí a žiadny dotaz, zoradenie ani MCP sa nemusia meniť.
 - **Kurz ECB bez marže:** cena je orientačná (`≈`), pri pokladni sa platí v PLN.
+- **Tooltip na webe bez kurzu (rozhodnutie pri tikete 07):** používateľa zaujíma, koľko zaplatí v obchode, nie kurz; stačí „9,99 zł“.
 - **Dátum kurzu = dátum lovu:** od dátumu ECB sa líši o 1–3 dni, čo orientačnej cene stačí a ušetrí stĺpec. Fallback z DB funguje, len kým nejaká ponuka Biedronky PL neexpiruje (cleanup); po týždni bez lovu sa pri výpadku ECB lov zastaví.
 - **Názov po poľsky + preklad:** používateľ musí produkt nájsť na regáli; preklad z toho istého volania Gemini nestojí ďalšie volanie.
 - **Len dva hlavné letáky:** každý má ~90 strán (~180 platených volaní Gemini týždenne). Ďalšie typy sa dajú pridať do zoznamu povolených názvov.
@@ -71,6 +72,7 @@ Slováci pri poľských hraniciach (autor aj známi) chodia nakupovať do poľsk
 | 2026-12-07 | – | tiket 10: CLAUDE.md (dva zdroje dát, prepočet PLN, prah 80 %), GLOSSARY.md (zdroj letáku, lokálna cena, prepočet, `BIEDRONKA_PL`), server/README.md (`hunt:once` pri nedokončenom letáku) |
 | 2026-12-07 | – | tiket 06: `searchName` = poľský + slovenský názov (`buildSearchName`), `normalizeTextSearch` mení `ł → l`; už uložené ponuky sa neprepočítali |
 | 2026-12-07 | – | tiket 09: MCP ponuka má `localPrice`, `localOriginalPrice`, `localCurrency`, `exchangeRate`, `translatedName` (len vyplnené), popisy nástrojov o PLN; `dedupeOffers` podľa `productName` |
+| 2026-12-07 | – | tiket 07: shadcn tooltip + atóm `TapTooltip` (hover aj ťuknutie), `≈` cena s „9,99 zł“ bez kurzu, preklad názvu v tooltipe, „Biedronka-PL“ s odznakom PL (`$lib/utils/stores.ts`); prvé testy klienta v `client/tests/` |
 
 ## Tikety
 
