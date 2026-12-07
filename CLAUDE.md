@@ -84,7 +84,7 @@ Verejná bezplatná webka (`lazyhunter.eu`, UI len po slovensky), ktorá zbiera 
 
 ## Plánované (zatiaľ nerobiť)
 
-- Admin stránka pre `ErrorNotifier`.
+- Admin stránka pre `ErrorNotifier` (len na čítanie, nie na spúšťanie lovu; ručný lov je príkaz v Coolify, viď `server/README.md`): tlačidlo na skopírovanie chýb ako text, aby sa dali poslať Claudovi na opravu.
 - Tolerancia preklepov vo vyhľadávaní cez `pg_trgm` (`.scratch/mcp-konektor/issues/02-preklepy-pg-trgm.md`). `toFuzzyPattern` zo Scrapify sa sem nehodí, lebo hľadanie uvoľňuje.
 - Oprava duplicitných ponúk z opakovaného lovu (`.scratch/mcp-konektor/issues/01-duplicity-v-love.md`).
 - Ďalšie typy zoznamov (`UserList.type`), napr. obľúbené.
