@@ -79,3 +79,4 @@ Slováci pri poľských hraniciach (autor aj známi) chodia nakupovať do poľsk
 - [08 – Nákupný zoznam: lokálna cena v snapshote](issues/08-zoznam-lokalna-cena.md)
 - [09 – MCP: lokálna cena a preklad](issues/09-mcp.md)
 - [10 – Dokumentácia: CLAUDE.md a GLOSSARY.md](issues/10-dokumentacia.md)
+- [11 – Neúspešný lov neoznačí leták ako ulovený](issues/11-neuspesny-lov-letaku.md) (pred prvým ostrým lovom)
