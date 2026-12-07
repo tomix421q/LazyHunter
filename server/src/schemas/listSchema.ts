@@ -16,6 +16,8 @@ export const UserListItemSchema = z
     savedName: z.string(),
     savedPrice: z.coerce.string().openapi({ type: 'number', example: 10.99 }),
     savedStore: z.enum(SHOPNAME),
+    savedLocalPrice: z.coerce.string().nullable().openapi({ example: '9.99' }),
+    savedLocalCurrency: z.string().nullable(),
     isCompleted: z.boolean(),
     createdAt: z.coerce.date().openapi({ type: 'string', format: 'date-time' }),
     shoppingListId: z.string(),

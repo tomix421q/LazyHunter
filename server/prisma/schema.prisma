@@ -24,6 +24,7 @@ enum SHOPNAME {
   BIEDRONKA
   KAUFLAND
   TESCO
+  BIEDRONKA_PL
 }
 
 enum Category {
@@ -103,6 +104,12 @@ model ProductPrice {
   linkToPhoto        String?
   linkToAction       String?
   moreInfo           String?
+  // Foreign-currency offers (BIEDRONKA_PL): price/originalPrice hold the EUR conversion, these the original values
+  localPrice         Decimal? @db.Decimal(10, 2)
+  localOriginalPrice Decimal? @db.Decimal(10, 2)
+  localCurrency      String?
+  exchangeRate       Decimal? @db.Decimal(10, 4)
+  translatedName     String?
   UserListItem       UserListItem[]
   createdAt          DateTime @default(now())
 
@@ -211,6 +218,8 @@ model UserListItem {
   savedName String
   savedPrice Decimal @db.Decimal(10,2)
   savedStore SHOPNAME
+  savedLocalPrice Decimal? @db.Decimal(10,2)
+  savedLocalCurrency String?
 
   isCompleted Boolean @default(false)
   createdAt DateTime @default(now())

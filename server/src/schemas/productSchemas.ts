@@ -59,6 +59,11 @@ export const ProductSchema = z
     linkToPhoto: z.string().nullable(),
     linkToAction: z.string().nullable(),
     moreInfo: z.string().nullable(),
+    localPrice: z.string().nullable(),
+    localOriginalPrice: z.string().nullable(),
+    localCurrency: z.string().nullable(),
+    exchangeRate: z.string().nullable(),
+    translatedName: z.string().nullable(),
     createdAt: z
       .date()
       .or(z.string())

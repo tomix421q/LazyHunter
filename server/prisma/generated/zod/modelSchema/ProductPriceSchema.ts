@@ -29,6 +29,11 @@ export const ProductPriceSchema = z.object({
   linkToPhoto: z.string().nullable(),
   linkToAction: z.string().nullable(),
   moreInfo: z.string().nullable(),
+  localPrice: z.instanceof(PrismaDecimal, { message: "Field 'localPrice' must be a Decimal. Location: ['Models', 'ProductPrice']"}).nullable(),
+  localOriginalPrice: z.instanceof(PrismaDecimal, { message: "Field 'localOriginalPrice' must be a Decimal. Location: ['Models', 'ProductPrice']"}).nullable(),
+  localCurrency: z.string().nullable(),
+  exchangeRate: z.instanceof(PrismaDecimal, { message: "Field 'exchangeRate' must be a Decimal. Location: ['Models', 'ProductPrice']"}).nullable(),
+  translatedName: z.string().nullable(),
   createdAt: z.coerce.date(),
 })
 

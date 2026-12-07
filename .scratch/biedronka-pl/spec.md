@@ -1,6 +1,6 @@
 # Biedronka PL (poľská Biedronka)
 
-Status: naplánované (grilling 2026-12-07), implementácia nezačatá
+Status: implementácia prebieha (tiket 01 hotový v kóde)
 
 ## Cieľ
 
@@ -54,6 +54,7 @@ Slováci pri poľských hraniciach (autor aj známi) chodia nakupovať do poľsk
 | Dátum | Commit | Čo |
 |---|---|---|
 | 2026-12-07 | – | grilling, prieskum zdrojov, spec a tikety |
+| 2026-12-07 | – | tiket 01: `BIEDRONKA_PL`, stĺpce lokálnej ceny a prekladu, API kontrakt, lov zatiaľ preskakuje |
 
 ## Tikety
 

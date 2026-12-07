@@ -17,8 +17,8 @@ export interface paths {
                     page?: string;
                     limit?: string;
                     search?: string;
-                    store?: "LIDL" | "BILLA" | "COOP" | "BIEDRONKA" | "KAUFLAND" | "TESCO";
-                    category?: ("OVOCIE_ZELENINA" | "MASO_HYDINA" | "RYBY_PLODY_MORA" | "PECIVO_CHLIEB" | "LAHODKY_HOTOVE_JEDLA" | "MLIEKO_SMOTANA" | "SYRY" | "JOGURTY_DEZERTY" | "MASLO_MARGARINY" | "VAJCIA_KVASNICE" | "CESTOVINY_RYZA_STRUKOVINY" | "MUKA_CUKOR_PECENIE" | "KONZERVY_ZAVARANINY" | "OLEJE_OCTY_DOCHUCOVADLA" | "KORENINY_OMACKY" | "RANAJKY_CEREALIE_DEMY" | "MRAZENE_MASO_RYBY" | "MRAZENA_ZELENINA_OVOCIE" | "MRAZENE_HOTOVE_JEDLA_PIZZA" | "ZMRZLINA_LADOVE_DEZERTY" | "COKOLADY_CUKROVINKY_KEKSY" | "SLANE_SNACKY_CHIPSY_ORIESKY" | "KAVA_CAJ_KAKAO" | "NEALKO_VODY_DZUSY_SIRUPY" | "PIVO" | "VINO" | "TVRDY_ALKOHOL" | "BIO_VEGAN_ZDRAVA_VYZIVA" | "BEZLEPKOVE_BEZLAKTOZOVE" | "SPORT_A_DOPLNKY_VYZIVY" | "DETSKA_VYZIVA_PLIENKY" | "CHOVATELSKE_POTREBY_KRMIVO" | "KOZMETIKA_HYGIENA" | "CISTIACE_PRACIE_PROSTRIEDKY" | "PAPIEROVY_PROGRAM" | "DOMACNOST_A_KUCHYNA" | "OBLECENIE_OBUV" | "DOM_ZAHRADA_DIELNA" | "ELEKTRONIKA_SPOTREBICE" | "HRAKC_PAPIERNICKE_POTREBY" | "AUTO_MOTO" | "OSTATNE")[];
+                    store?: "LIDL" | "BILLA" | "COOP" | "BIEDRONKA" | "KAUFLAND" | "TESCO" | "BIEDRONKA_PL";
+                    category?: ("OVOCIE_ZELENINA" | "MASO_HYDINA" | "RYBY_PLODY_MORA" | "PECIVO_CHLIEB" | "LAHODKY_HOTOVE_JEDLA" | "MLIEKO_SMOTANA" | "SYRY" | "JOGURTY_DEZERTY" | "MASLO_MARGARINY" | "VAJCIA_KVASNICE" | "CESTOVINY_RYZA_STRUKOVINY" | "MUKA_CUKOR_PECENIE" | "KONZERVY_ZAVARANINY" | "OLEJE_OCTY_DOCHUCOVADLA" | "KORENINY_OMACKY" | "RANAJKY_CEREALIE_DEMY" | "MRAZENE_MASO_RYBY" | "MRAZENA_ZELENINA_OVOCIE" | "MRAZENE_HOTOVE_JEDLA_PIZZA" | "ZMRZLINA_LADOVE_DEZERTY" | "COKOLADY_CUKROVINKY_KEKSY" | "SLANE_SNACKY_CHIPSY_ORIESKY" | "KAVA_CAJ_KAKAO" | "NEALKO_VODY_DZUSY_SIRUPY" | "PIVO" | "VINO" | "TVRDY_ALKOHOL" | "BIO_VEGAN_ZDRAVA_VYZIVA" | "BEZLEPKOVE_BEZLAKTOZOVE" | "SPORT_A_DOPLNKY_VYZIVY" | "DETSKA_VYZIVA_PLIENKY" | "CHOVATELSKE_POTREBY_KRMIVO" | "KOZMETIKA_HYGIENA" | "CISTIACE_PRACIE_PROSTRIEDKY" | "PAPIEROVY_PROGRAM" | "DOMACNOST_A_KUCHYNA" | "OBLECENIE_OBUV" | "DOM_ZAHRADA_DIELNA" | "ELEKTRONIKA_SPOTREBICE" | "HRAKC_PAPIERNICKE_POTREBY" | "AUTO_MOTO" | "OSTATNE")[] | null;
                 };
                 header?: never;
                 path?: never;
@@ -85,7 +85,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": ("LIDL" | "BILLA" | "COOP" | "BIEDRONKA" | "KAUFLAND" | "TESCO")[];
+                        "application/json": ("LIDL" | "BILLA" | "COOP" | "BIEDRONKA" | "KAUFLAND" | "TESCO" | "BIEDRONKA_PL")[];
                     };
                 };
                 /** @description Server error */
@@ -332,7 +332,7 @@ export interface components {
             price: string;
             originalPrice: string | null;
             /** @enum {string} */
-            storeName: "LIDL" | "BILLA" | "COOP" | "BIEDRONKA" | "KAUFLAND" | "TESCO";
+            storeName: "LIDL" | "BILLA" | "COOP" | "BIEDRONKA" | "KAUFLAND" | "TESCO" | "BIEDRONKA_PL";
             isAction: boolean;
             cardRequired: boolean;
             discountPercentage: string | null;
@@ -347,6 +347,11 @@ export interface components {
             linkToPhoto: string | null;
             linkToAction: string | null;
             moreInfo: string | null;
+            localPrice: string | null;
+            localOriginalPrice: string | null;
+            localCurrency: string | null;
+            exchangeRate: string | null;
+            translatedName: string | null;
             createdAt: string;
         };
         PaginationMeta: {
@@ -373,7 +378,10 @@ export interface components {
             /** @example 10.99 */
             savedPrice?: number;
             /** @enum {string} */
-            savedStore: "LIDL" | "BILLA" | "COOP" | "BIEDRONKA" | "KAUFLAND" | "TESCO";
+            savedStore: "LIDL" | "BILLA" | "COOP" | "BIEDRONKA" | "KAUFLAND" | "TESCO" | "BIEDRONKA_PL";
+            /** @example 9.99 */
+            savedLocalPrice?: string | null;
+            savedLocalCurrency: string | null;
             isCompleted: boolean;
             /** Format: date-time */
             createdAt: string;

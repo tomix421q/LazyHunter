@@ -13,6 +13,8 @@ export const UserListItemSchema = z.object({
   productPriceId: z.number().int().nullable(),
   savedName: z.string(),
   savedPrice: z.instanceof(PrismaDecimal, { message: "Field 'savedPrice' must be a Decimal. Location: ['Models', 'UserListItem']"}),
+  savedLocalPrice: z.instanceof(PrismaDecimal, { message: "Field 'savedLocalPrice' must be a Decimal. Location: ['Models', 'UserListItem']"}).nullable(),
+  savedLocalCurrency: z.string().nullable(),
   isCompleted: z.boolean(),
   createdAt: z.coerce.date(),
 })

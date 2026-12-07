@@ -1,6 +1,12 @@
 # Schéma: `BIEDRONKA_PL` a lokálna cena
 
-Status: ready-for-agent
+Status: hotové (`db push` na lokálnej DB 2026-12-07)
+
+Poznámky z implementácie:
+
+- API vracia nové polia ako `string | null` (Decimal ide v JSON ako reťazec): `Product.localPrice`, `localOriginalPrice`, `localCurrency`, `exchangeRate`, `translatedName` a `UserListItem.savedLocalPrice`, `savedLocalCurrency`.
+- `runHuntJob` pre `BIEDRONKA_PL` lov len zaloguje a preskočí. `ErrorNotifier` sa nezapisuje, aby každú noc nepribúdali záznamy.
+- `/api/availablestores` vracia `BIEDRONKA_PL` už teraz, takže kým nepríde tiket 07, filter obchodov ukáže holý názov enumu bez ponúk.
 
 Aditívne zmeny v `server/prisma/schema.prisma` (produkcia ich aplikuje sama cez `prisma db push`):
 

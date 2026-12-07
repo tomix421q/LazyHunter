@@ -36,6 +36,10 @@ export async function runHuntJob(shopName: SHOPNAME) {
     case SHOPNAME.TESCO:
       scraperResult = await cheerioService.getImages('https://tesco.akcneletaky.sk/', 'https://img.akcneletaky.sk/tesco/letak')
       break
+    case SHOPNAME.BIEDRONKA_PL:
+      // Leaflet source and PLN conversion are not wired yet; skip so the nightly hunt keeps going
+      console.log(`⏭️ Lov pre ${shopName} este nie je implementovany. Preskakujem.`)
+      return
     default:
       console.error(`❌ Neznamy obchod: ${shopName}`)
       return
