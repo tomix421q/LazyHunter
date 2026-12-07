@@ -1,7 +1,13 @@
 # Kurz ECB
 
-Status: ready-for-agent
+Status: hotové (2026-12-07), v love zatiaľ nezapojené (tiket 05)
 Blocked by: 01
+
+Implementácia: `server/src/services/exchangeRate.ts` (`getExchangeRate('PLN')`, `convertToEur`, `parseEcbRate`), testy v `server/tests/services/exchangeRate.test.ts` na uloženom XML z ECB.
+
+- Dátum kurzu: bez nového stĺpca, tooltip ukáže dátum lovu (`createdAt`). Ten sa od dátumu kurzu ECB líši o 1–3 dni (lov o 03:00 berie kurz z predošlého pracovného dňa, pri fallbacku aj starší), čo pri orientačnej cene `≈` stačí.
+- Do `ErrorNotifier` zapisuje lov (tiket 05), nie služba: služba vráti `warning` (fallback z DB) alebo `error` a lov ich zapíše so `shopName`, rovnako ako `warnings` zo zdroja letáku.
+- Známe obmedzenie: cleanup maže expirované ponuky, takže po približne týždni bez lovu Biedronky PL v DB nie je žiadny kurz a pri výpadku ECB sa lov zastaví.
 
 Služba, ktorá vráti kurz EUR → PLN (počet PLN za 1 EUR) a dátum kurzu.
 

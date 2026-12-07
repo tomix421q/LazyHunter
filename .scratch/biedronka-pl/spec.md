@@ -1,6 +1,6 @@
 # Biedronka PL (poľská Biedronka)
 
-Status: implementácia prebieha (tikety 01–03 hotové v kóde)
+Status: implementácia prebieha (tikety 01–04 hotové v kóde)
 
 ## Cieľ
 
@@ -22,6 +22,7 @@ Slováci pri poľských hraniciach (autor aj známi) chodia nakupovať do poľsk
   - V `price` a `originalPrice` je vždy EUR, takže zoradenie, zľavy, zoznam aj MCP fungujú bez zmeny.
   - Nové voliteľné stĺpce `ProductPrice`: `localPrice`, `localOriginalPrice`, `localCurrency` (`PLN`), `exchangeRate` a `translatedName`.
   - Ak ECB nie je dostupná, použije sa posledný kurz z DB a zapíše sa `ErrorNotifier`. Ak žiadny kurz neexistuje, lov `BIEDRONKA_PL` sa zastaví ešte pred volaním Gemini.
+  - Dátum kurzu v tooltipe je dátum lovu (`createdAt`), bez ďalšieho stĺpca.
 - **Prompt (špecifiká Biedronky PL):**
   - `productName` ostane po poľsky a `translatedName` je slovenský preklad z toho istého volania.
   - Ceny „z kartą Moja Biedronka“ a ceny v aplikácii nastavia `cardRequired = true` (ako Lidl Plus).
@@ -39,6 +40,7 @@ Slováci pri poľských hraniciach (autor aj známi) chodia nakupovať do poľsk
 - **Oficiálny web biedronka.pl nepoužívame:** dá sa (zoznam `/pl/gazetki` → UUID z `galleryLeaflet.init("…")` → `leaflet-api.prod.biedronka.cloud/api/leaflets/<uuid>?ctx=web` → `images_mobile`, PNG 1146×1800), ale API je nezdokumentované, chýba koniec platnosti a podmienky webu obmedzujú kopírovanie na osobné použitie. Ostáva ako záloha.
 - **Prepočet pri love, nie pri čítaní:** leták platí asi týždeň, takže zmrazený kurz stačí a žiadny dotaz, zoradenie ani MCP sa nemusia meniť.
 - **Kurz ECB bez marže:** cena je orientačná (`≈`), pri pokladni sa platí v PLN.
+- **Dátum kurzu = dátum lovu:** od dátumu ECB sa líši o 1–3 dni, čo orientačnej cene stačí a ušetrí stĺpec. Fallback z DB funguje, len kým nejaká ponuka Biedronky PL neexpiruje (cleanup); po týždni bez lovu sa pri výpadku ECB lov zastaví.
 - **Názov po poľsky + preklad:** používateľ musí produkt nájsť na regáli; preklad z toho istého volania Gemini nestojí ďalšie volanie.
 - **Len dva hlavné letáky:** každý má ~90 strán (~180 platených volaní Gemini týždenne). Ďalšie typy sa dajú pridať do zoznamu povolených názvov.
 - **Párovanie letákov podľa dátumov (ako pri Lidli):** pondelkový a štvrtkový leták majú rôzne dátumy. Prechod cez všetky aktuálne letáky poistí, že sa pri zlyhaní jednej noci leták nepreskočí.
@@ -58,6 +60,7 @@ Slováci pri poľských hraniciach (autor aj známi) chodia nakupovať do poľsk
 | 2026-12-07 | – | tiket 01: `BIEDRONKA_PL`, stĺpce lokálnej ceny a prekladu, API kontrakt, lov zatiaľ preskakuje |
 | 2026-12-07 | – | tiket 02: `LeafletSource` + `leafletSources` namiesto `switch`, lov prejde všetky letáky zdroja; testy na uloženom HTML; vypnutá neautentifikovaná `POST /api/trigger-hunt` |
 | 2026-12-07 | – | tiket 03: zdroj `gazetkiSource` (povolené letáky, strop 120 strán, `warnings` zo zdroja do `ErrorNotifier`), testy na uloženom HTML; v love zatiaľ nezapojený (zapojí tiket 05) |
+| 2026-12-07 | – | tiket 04: služba kurzu ECB (`getExchangeRate`, `convertToEur`) s fallbackom na posledný kurz z DB, testy na uloženom XML; `ErrorNotifier` zapíše lov v tikete 05 |
 
 ## Tikety
 
