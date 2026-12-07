@@ -6,12 +6,15 @@ import { getExchangeRate, type LeafletCurrency } from '../services/exchangeRate'
 import { imageService } from '../services/imageService'
 import { leafletSources, type Leaflet } from '../services/leafletSources'
 import { AiProductSchema, type AiProduct } from '../schemas/huntJobSchema'
+import { HUNTED_PAGES_THRESHOLD, selectPagesToHunt, shouldMarkLeafletHunted, type LeafletPage } from './leafletHuntProgress'
 
 type LeafletHuntResult = {
   savedPages: number
   savedProducts: number
   validFrom: Date
   validUntil: Date
+  /** Recorded in `LeafletsDate`; false = too many pages failed and the next hunt tries the leaflet again */
+  markedHunted: boolean
 }
 
 /**
@@ -91,11 +94,14 @@ export async function runHuntJob(shopName: SHOPNAME, trial?: HuntTrial) {
     ok: true,
     savedPages: hunted.reduce((sum, r) => sum + r.savedPages, 0),
     savedProducts: hunted.reduce((sum, r) => sum + r.savedProducts, 0),
-    leaflets: hunted.map(({ validFrom, validUntil }) => ({ validFrom, validUntil })),
+    leaflets: hunted.map(({ validFrom, validUntil, markedHunted }) => ({ validFrom, validUntil, markedHunted })),
   }
 }
 
-/** Hunts one leaflet unless it was already hunted (matched by shop + dates). */
+/**
+ * Hunts one leaflet unless it was already hunted (matched by shop + dates). Pages with offers from an earlier,
+ * unfinished hunt are skipped; the leaflet is recorded as hunted only when enough pages succeeded.
+ */
 async function huntLeaflet(
   shopName: SHOPNAME,
   leaflet: Leaflet,
@@ -104,6 +110,7 @@ async function huntLeaflet(
 ): Promise<LeafletHuntResult | undefined> {
   let savedPages = 0
   let savedProducts = 0
+  const leafletDates = `${leaflet.validFrom.toISOString().split('T')[0]} - ${leaflet.validUntil.toISOString().split('T')[0]}`
 
   const existingLeaflet = await prisma.leafletsDate.findFirst({
     where: {
@@ -113,9 +120,7 @@ async function huntLeaflet(
     },
   })
   if (existingLeaflet) {
-    console.log(
-      `Letak pre ${shopName} (${leaflet.validFrom.toISOString().split('T')[0]} - ${leaflet.validUntil.toISOString().split('T')[0]}) uz mame. Preskakujem lov!`,
-    )
+    console.log(`Letak pre ${shopName} (${leafletDates}) uz mame. Preskakujem lov!`)
     return
   }
   if (leaflet.imagesUrl.length === 0) {
@@ -131,9 +136,9 @@ async function huntLeaflet(
   }
 
   //
-  // Fetch single page + OCR page with AI + ZOD validation this products + image crop single product
-  const processSinglePage = async (imgUrl: string, index: number) => {
-    const pageNumber = index + 1
+  // Fetch single page + OCR page with AI + ZOD validation this products + image crop single product.
+  // Returns whether the page succeeded: downloaded and answered by AI (even with no offers) and saved.
+  const processSinglePage = async ({ pageNumber, imgUrl }: LeafletPage): Promise<boolean> => {
     console.log(`Pripravujem stranu ${pageNumber} `)
 
     let pageBuffer: Buffer
@@ -146,7 +151,7 @@ async function huntLeaflet(
       pageBuffer = Buffer.from(arrayBuffer)
     } catch (err) {
       console.log(`Nepodarilo sa tiahnut stranu ${pageNumber}:`, err)
-      return
+      return false
     }
 
     const MAX_RETRIES = 5
@@ -197,7 +202,7 @@ async function huntLeaflet(
         },
       })
       console.error(`❌ Definitívne zlyhanie AI na strane ${pageNumber}`)
-      return
+      return false
     }
 
     // IF google model success
@@ -223,9 +228,10 @@ async function huntLeaflet(
 
     //
     // DB Logic
-    if (validProductsToSave.length === 0) return
+    // A page without offers (ad, illustration) still succeeded; products that all failed Zod did not
+    if (validProductsToSave.length === 0) return productsResult.length === 0
     const saveToDb = await aiService.saveToDb({ products: validProductsToSave })
-    if (!saveToDb) return
+    if (!saveToDb) return false
     savedPages += 1
     savedProducts += saveToDb.length
 
@@ -254,14 +260,44 @@ async function huntLeaflet(
     await Promise.all(cropPromises)
     await new Promise((r) => setTimeout(r, 2000))
     console.log(`Strana ${pageNumber} spracovana`)
+    return true
   }
 
-  const pages = trial ? leaflet.imagesUrl.slice(0, trial.maxPages) : leaflet.imagesUrl
-  await pMap(pages, processSinglePage, { concurrency: 2 })
+  const totalPages = leaflet.imagesUrl.length
+  const result = (markedHunted: boolean): LeafletHuntResult => ({
+    savedPages,
+    savedProducts,
+    validFrom: leaflet.validFrom,
+    validUntil: leaflet.validUntil,
+    markedHunted,
+  })
 
   if (trial) {
-    console.log(`🧪 Skusobny lov ${shopName}: ${pages.length} z ${leaflet.imagesUrl.length} stran, letak neoznacujem ako uloveny`)
-  } else {
+    const pages = selectPagesToHunt(leaflet.imagesUrl, []).slice(0, trial.maxPages)
+    await pMap(pages, processSinglePage, { concurrency: 2 })
+    console.log(`🧪 Skusobny lov ${shopName}: ${pages.length} z ${totalPages} stran, letak neoznacujem ako uloveny`)
+    return result(false)
+  }
+
+  // Pages with offers from an earlier hunt that did not reach the threshold
+  const pagesWithOffers = await prisma.productPrice.findMany({
+    where: { storeName: shopName, leafletId: leaflet.leafletId },
+    select: { page: true },
+    distinct: ['page'],
+  })
+  const donePages = new Set(pagesWithOffers.map(({ page }) => page))
+  const pages = selectPagesToHunt(leaflet.imagesUrl, donePages)
+  if (donePages.size > 0) {
+    console.log(`🔁 Letak ${shopName} (${leafletDates}): ${totalPages - pages.length} stran uz ma ponuky, lovim ${pages.length}`)
+  }
+
+  const pageResults = await pMap(pages, processSinglePage, { concurrency: 2 })
+  const failedPages = pageResults.filter((success) => !success).length
+  // Skipped pages already have offers, so they count as successful
+  const successfulPages = totalPages - failedPages
+  const markedHunted = shouldMarkLeafletHunted({ successfulPages, totalPages })
+
+  if (markedHunted) {
     await prisma.leafletsDate.create({
       data: {
         shopName: shopName,
@@ -269,9 +305,17 @@ async function huntLeaflet(
         validUntil: leaflet.validUntil,
       },
     })
+    console.log(`✅ Hotovo!, pre ${shopName} (${leafletDates}). Uspesnych stran ${successfulPages}/${totalPages}`)
+  } else {
+    await prisma.errorNotifier.create({
+      data: {
+        shopName: shopName,
+        errorType: 'OTHER',
+        message: `❌ Letak ${shopName} (${leafletDates}) neoznaceny ako uloveny: zlyhalo ${failedPages} z ${totalPages} stran`,
+        moreInfo: `Uspesnych stran ${successfulPages}/${totalPages} (z toho ${totalPages - pages.length} s ponukami z predosleho lovu), prah ${HUNTED_PAGES_THRESHOLD * 100} %. Dalsi lov (nocny alebo hunt:once) skusi zvysne strany znova.`,
+      },
+    })
+    console.warn(`⚠️ Letak ${shopName} (${leafletDates}): uspesnych stran ${successfulPages}/${totalPages}, neoznacujem ho ako uloveny`)
   }
-  console.log(
-    `✅ Hotovo!, pre ${shopName}. Datum letaku: ${JSON.stringify(leaflet.validFrom)}-${JSON.stringify(leaflet.validUntil)}. Pocet stran ${pages.length}`,
-  )
-  return { savedPages, savedProducts, validFrom: leaflet.validFrom, validUntil: leaflet.validUntil }
+  return result(markedHunted)
 }

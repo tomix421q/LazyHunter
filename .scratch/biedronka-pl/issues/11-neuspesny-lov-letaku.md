@@ -1,6 +1,6 @@
 # Neúspešný lov neoznačí leták ako ulovený
 
-Status: ready-for-agent
+Status: hotové (2026-12-07)
 Blocked by: –
 
 Urobiť pred prvým ostrým lovom Biedronky PL (`hunt:once` po deployi). Týka sa všetkých obchodov.
@@ -30,3 +30,26 @@ Stalo sa to pri skúšobnom love 2026-12-07: Gemini Flex vrátil na všetky poku
 ## Súvisí
 
 - [Duplicitné ponuky z opakovaného lovu](../../mcp-konektor/issues/01-duplicity-v-love.md): jedným z podozrení je práve lov, ktorý skončil bez zápisu `LeafletsDate`. Preskakovanie hotových strán by mohlo časť duplicít odstrániť.
+
+## Comments
+
+**2026-12-07, implementácia**
+
+- Zvolená prvá možnosť: preskakujú sa strany, ktoré už majú ponuky (`storeName` + `leafletId` + `page`). Mazanie a nový lov celého letáku sa nerobí.
+- Logika je v `server/src/jobs/leafletHuntProgress.ts`: `HUNTED_PAGES_THRESHOLD = 0.8`, `shouldMarkLeafletHunted` a `selectPagesToHunt`. Testy sú v `server/tests/jobs/leafletHuntProgress.test.ts`.
+- Úspešná strana:
+  - AI vrátila platnú odpoveď bez produktov (napr. reklama),
+  - alebo sa uložila aspoň jedna ponuka,
+  - alebo ponuky na strane už sú z predošlého lovu.
+- Zlyhaná strana:
+  - stránku sa nepodarilo stiahnuť,
+  - AI zlyhala v 5 pokusoch,
+  - zlyhal zápis do DB,
+  - alebo AI vrátila produkty, no žiadny neprešiel Zod validáciou.
+- Pod prahom sa do `ErrorNotifier` (`OTHER`) zapíše počet zlyhaných strán z celkového počtu a `LeafletsDate` sa nezapíše.
+- Výsledok `runHuntJob` má pri letáku navyše `markedHunted`.
+- Skúšobný lov ostáva bez zmeny: prvé strany, bez preskakovania a bez označenia.
+- **Stabilita `leafletId`:**
+  - akcneletaky: ID je číslo z odkazu `/letaksh/<id>/` a je aj v ceste obrázkov strán (`letak<id>/strana<n>.jpg`). Pre ten istý leták je teda stabilné.
+  - gazetkipromocyjne: ID z `/pdf/cache/<id>/` (vrátane prefixu `4__`) sa naživo neoverilo. Ak by sa prefix pri pregenerovaní cache zmenil, opakovaný lov by leták lovil celý znova a vznikli by duplicity. Overiť pri prvom ostrom love: porovnať `leafletId` v DB s aktuálnym zdrojom.
+- Ostáva z minulosti: výnimka pri orezaní fotky (`cropProductImage` / `productPrice.update`) zhodí `pMap` a leták sa neoznačí ani nezapíše do `ErrorNotifier`.

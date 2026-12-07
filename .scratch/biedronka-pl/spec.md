@@ -48,6 +48,7 @@ Slováci pri poľských hraniciach (autor aj známi) chodia nakupovať do poľsk
 - **Párovanie letákov podľa dátumov (ako pri Lidli):** pondelkový a štvrtkový leták majú rôzne dátumy. Prechod cez všetky aktuálne letáky poistí, že sa pri zlyhaní jednej noci leták nepreskočí.
 - **Tempo scrapingu ostáva:** `concurrency: 2`, pauza 2 s po strane.
 - **Bez filtra krajiny a bez poľského UI:** stačí filter obchodov a odznak PL.
+- **Neúspešný lov letáku (všetky obchody):** `LeafletsDate` sa zapíše len pri ≥ 80 % úspešných strán. Inak sa do `ErrorNotifier` zapíše počet zlyhaných strán a ďalší lov skúsi leták znova. Strany, ktoré už majú ponuky (`storeName` + `leafletId` + `page`), preskočí, takže nevzniknú duplicity a Gemini sa za ne neplatí znova. Strany bez akcií sa lovia znova; je ich málo, tak to stojí za jednoduchosť bez novej tabuľky.
 - **Ručný lov cez príkaz v Coolify, nie admin stránku:** nepribudne verejný endpoint, ktorý spúšťa platené volania, a admin stránka na lov netreba. Návod je v `server/README.md`.
 
 ## Mimo rozsahu
@@ -66,6 +67,7 @@ Slováci pri poľských hraniciach (autor aj známi) chodia nakupovať do poľsk
 | 2026-12-07 | – | tiket 04: služba kurzu ECB (`getExchangeRate`, `convertToEur`) s fallbackom na posledný kurz z DB, testy na uloženom XML; `ErrorNotifier` zapíše lov v tikete 05 |
 | 2026-12-07 | – | tiket 05: zdroj Biedronky PL zapojený do lovu, `translatedName` a poznámka obchodu v prompte, prepočet PLN → EUR v `toAiProduct`, kurz raz na lov (bez kurzu sa lov preskočí); ostrý lov ešte neprebehol |
 | 2026-12-07 | – | skúšobný lov `hunt:trial` (3 strany, lokálna DB): Flex 503, na standard tieri 9 ponúk v poriadku; ručný lov jedného obchodu `hunt:once` pre Coolify |
+| 2026-12-07 | – | tiket 11: leták sa označí ako ulovený len pri ≥ 80 % úspešných strán, inak `ErrorNotifier`; opakovaný lov preskočí strany s ponukami (všetky obchody) |
 
 ## Tikety
 
@@ -79,4 +81,4 @@ Slováci pri poľských hraniciach (autor aj známi) chodia nakupovať do poľsk
 - [08 – Nákupný zoznam: lokálna cena v snapshote](issues/08-zoznam-lokalna-cena.md)
 - [09 – MCP: lokálna cena a preklad](issues/09-mcp.md)
 - [10 – Dokumentácia: CLAUDE.md a GLOSSARY.md](issues/10-dokumentacia.md)
-- [11 – Neúspešný lov neoznačí leták ako ulovený](issues/11-neuspesny-lov-letaku.md) (pred prvým ostrým lovom)
+- [11 – Neúspešný lov neoznačí leták ako ulovený](issues/11-neuspesny-lov-letaku.md) (hotové; pri prvom ostrom love overiť stabilitu `leafletId` na gazetkipromocyjne)
