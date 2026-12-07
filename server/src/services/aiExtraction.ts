@@ -186,13 +186,22 @@ export function toAiProduct(raw: AiRawProduct, ctx: LeafletPageContext): AiProdu
   }
 }
 
-// The model sometimes garbles diacritics ("kup%nom", "detsk%"): a letter right before % or U+FFFD.
+// The model sometimes garbles diacritics ("kup%nom", "detsk%"): a letter right before %, U+FFFD,
+// or a NUL character, which Postgres also refuses to store (the whole page write would fail).
 // Legit percentages follow a digit ("82 %", "37,5%").
-const GARBLED_TEXT = /\p{L}%|�/u
+const GARBLED_TEXT = /\p{L}%|�|\u0000/u
 
 /** True when a product's texts look like corrupted model output; the page should be retried. */
 export function hasGarbledText(product: AiProduct): boolean {
-  return [product.productName, product.translatedName, product.unit, product.amount, product.unitPrice, product.moreInfo].some(
+  return [
+    product.productName,
+    product.translatedName,
+    product.discountPercentage,
+    product.unit,
+    product.amount,
+    product.unitPrice,
+    product.moreInfo,
+  ].some(
     (text) => !!text && GARBLED_TEXT.test(text),
   )
 }

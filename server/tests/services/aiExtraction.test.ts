@@ -186,6 +186,15 @@ describe('parseAiResponse', () => {
     expect(parseAiResponse(text, ctx).garbled).toBe(3)
   })
 
+  test('flags a NUL character, which Postgres cannot store', () => {
+    const text = JSON.stringify([
+      raw({ productName: 'Mas\u0000o Ekstra' }),
+      raw({ productName: 'Ser żółty', moreInfo: 'Przy zakupie 2 szt\u0000' }),
+      raw({ productName: 'Mleko 3,2 %' }),
+    ])
+    expect(parseAiResponse(text, ctx).garbled).toBe(2)
+  })
+
   test('throws when the response is not an array', () => {
     expect(() => parseAiResponse('{"products": []}', ctx)).toThrow()
   })

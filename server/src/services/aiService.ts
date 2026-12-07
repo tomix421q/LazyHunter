@@ -43,7 +43,9 @@ export const aiService = {
           },
         ],
         config: {
-          httpOptions: { timeout: 60000 },
+          // Also sent to Google as the request deadline; Flex queues requests, so a busy page often
+          // needs more than a minute and a short deadline ends in 504 DEADLINE_EXCEEDED
+          httpOptions: { timeout: 180_000 },
           responseMimeType: 'application/json',
           responseJsonSchema: aiResponseJsonSchema,
           // Flex is about half the price; standard only for trial hunts when Flex is overloaded

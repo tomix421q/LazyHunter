@@ -75,6 +75,7 @@ Slováci pri poľských hraniciach (autor aj známi) chodia nakupovať do poľsk
 | 2026-12-07 | – | tiket 07: shadcn tooltip + atóm `TapTooltip` (hover aj ťuknutie), `≈` cena s „9,99 zł“ bez kurzu, preklad názvu v tooltipe, „Biedronka-PL“ s odznakom PL (`$lib/utils/stores.ts`); prvé testy klienta v `client/tests/` |
 | 2026-12-07 | – | review: kurz ECB sa zisťuje, len keď je čo loviť (výpadok ECB v tichú noc nič nezapíše); zdroj gazetki preskočí leták so stranou mimo `gazetkipromocyjne.net`; bez natívneho `title` nad názvom s prekladom (dvojitý tooltip) |
 | 2026-12-07 | – | tiket 08: položka zoznamu ukladá `savedLocalPrice` / `savedLocalCurrency` (`listItemSnapshot`), v zozname `≈` cena so „zł“ v tooltipe; bez zmeny schémy |
+| 2026-12-07 | – | prvý produkčný lov: znak NUL (`\u0000`) z Gemini zhodil zápis celej strany do Postgresu, teraz sa berie ako poškodený text a strana sa hneď skúsi znova; timeout Gemini 60 → 180 s, lebo Flex často vracal 504 `DEADLINE_EXCEEDED` |
 
 ## Tikety
 
