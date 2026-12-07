@@ -7,10 +7,15 @@
 	import { fly } from 'svelte/transition';
 	import { Badge } from '$lib/components/ui/badge';
 	import { storeCountry, storeLabel } from '$lib/utils/stores';
+	import { formatLocalPrice } from '$lib/utils/localPrice';
+	import TapTooltip from '$lib/components/atoms/TapTooltip.svelte';
 
 	let { product }: { product: any } = $props();
 
 	let country = $derived(storeCountry(product.savedStore));
+	let localPriceText = $derived(
+		formatLocalPrice({ localPrice: product.savedLocalPrice, localCurrency: product.savedLocalCurrency })
+	);
 
 	let productImage = $state('/noImg.png');
 	let isRemoving = $state(false);
@@ -117,7 +122,15 @@
 			<div>
 				<div class="flex items-end gap-2">
 					<h1 class=" text-3xl font-extrabold text-destructive font-stretch-150%">
-						{product.savedPrice}<span class=" text-lg font-normal text-destructive">&euro;</span>
+						{#if localPriceText}
+							<!-- EUR is an approximate conversion; the shop charges the local price -->
+							<TapTooltip text={localPriceText}>
+								<span class="font-normal">&asymp;</span>
+								{product.savedPrice}<span class=" text-lg font-normal text-destructive">&euro;</span>
+							</TapTooltip>
+						{:else}
+							{product.savedPrice}<span class=" text-lg font-normal text-destructive">&euro;</span>
+						{/if}
 					</h1>
 					{#if product.productPriceId}
 						<p class="mb-1 text-xs font-extrabold sm:text-sm">

@@ -1,5 +1,6 @@
 import { auth } from '../utils/auth'
 import { prisma } from '../db/db'
+import { listItemSnapshot } from '../services/listItemSnapshot'
 import type { RouteHandler, z } from '@hono/zod-openapi'
 import type { addListItemRoute, deleteListRoute, getListsRoute } from '../routes/listsRoutes'
 
@@ -53,9 +54,7 @@ export const listsController: ListsControllerType = {
         data: {
           shoppingListId: createList.id,
           productPriceId: productId,
-          savedName: findProduct.productName,
-          savedPrice: findProduct.price,
-          savedStore: findProduct.storeName,
+          ...listItemSnapshot(findProduct),
         },
       })
 

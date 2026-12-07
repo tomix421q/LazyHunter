@@ -73,6 +73,7 @@ Slováci pri poľských hraniciach (autor aj známi) chodia nakupovať do poľsk
 | 2026-12-07 | – | tiket 06: `searchName` = poľský + slovenský názov (`buildSearchName`), `normalizeTextSearch` mení `ł → l`; už uložené ponuky sa neprepočítali |
 | 2026-12-07 | – | tiket 09: MCP ponuka má `localPrice`, `localOriginalPrice`, `localCurrency`, `exchangeRate`, `translatedName` (len vyplnené), popisy nástrojov o PLN; `dedupeOffers` podľa `productName` |
 | 2026-12-07 | – | tiket 07: shadcn tooltip + atóm `TapTooltip` (hover aj ťuknutie), `≈` cena s „9,99 zł“ bez kurzu, preklad názvu v tooltipe, „Biedronka-PL“ s odznakom PL (`$lib/utils/stores.ts`); prvé testy klienta v `client/tests/` |
+| 2026-12-07 | – | tiket 08: položka zoznamu ukladá `savedLocalPrice` / `savedLocalCurrency` (`listItemSnapshot`), v zozname `≈` cena so „zł“ v tooltipe; bez zmeny schémy |
 
 ## Tikety
 
