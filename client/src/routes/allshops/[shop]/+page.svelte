@@ -1,5 +1,8 @@
 <script lang="ts">
 	import CardProduct from '$lib/components/organism/CardProduct.svelte';
+	import ProductRow from '$lib/components/organism/ProductRow.svelte';
+	import ProductViewToggle from '$lib/components/molecules/ProductViewToggle.svelte';
+	import { productViewCookie, type ProductView } from '$lib/utils/productView';
 	import Pagination from '$lib/components/molecules/Pagination.svelte';
 	import type { PageData } from './$types';
 	import { page } from '$app/state';
@@ -30,6 +33,15 @@
 	);
 	let withoutCategoryHref = $derived(categoryFilterHref(page.url, []));
 
+	// Cookie value from the server until the user switches on this page
+	let chosenView = $state<ProductView | undefined>(undefined);
+	let productView = $derived(chosenView ?? data.productView);
+
+	function setProductView(view: ProductView) {
+		chosenView = view;
+		document.cookie = productViewCookie(view);
+	}
+
 	$effect(() => {
 		if (data.userProductsList) {
 			listProductStore.setItems(data.userProductsList);
@@ -48,13 +60,16 @@
 		<!-- FILTER -->
 		<section class="mb-3 flex flex-col gap-4">
 			<!-- Shop -->
-			<div class="flex space-x-1 text-xs *:uppercase sm:*:text-sm">
-				<h2 class="text-muted-foreground">Zľavy obchod:</h2>
-				<h2 class="font-extrabold tracking-wider text-primary">
-					{params === 'all' || !params
-						? 'Vsetky dostupne'
-						: storeLabel(params.toUpperCase() as StoreName)}
-				</h2>
+			<div class="flex items-center justify-between gap-2">
+				<div class="flex space-x-1 text-xs *:uppercase sm:*:text-sm">
+					<h2 class="text-muted-foreground">Zľavy obchod:</h2>
+					<h2 class="font-extrabold tracking-wider text-primary">
+						{params === 'all' || !params
+							? 'Vsetky dostupne'
+							: storeLabel(params.toUpperCase() as StoreName)}
+					</h2>
+				</div>
+				<ProductViewToggle view={productView} onchange={setProductView} />
 			</div>
 			<!-- Category -->
 			<Categories />
@@ -119,15 +134,19 @@
 					</div>
 				{:else}
 					<section
-						class="mx-auto grid grid-cols-1 gap-6 sm:grid-cols-[repeat(auto-fill,minmax(min(450px,100%),1fr))] sm:gap-8"
+						class={productView === 'list'
+							? 'mx-auto flex max-w-3xl flex-col gap-2'
+							: 'mx-auto grid grid-cols-1 gap-6 sm:grid-cols-[repeat(auto-fill,minmax(min(450px,100%),1fr))] sm:gap-8'}
 					>
 						{#each result.data!.data as item (item.id)}
-							<!-- <span>{item.id}</span> -->
 							{@const isInList = userItemsList.find(
 								(i: any) => Number(i.productPriceId) === Number(item.id)
 							)}
-							<!-- {@const inLists = mapUserItemList.get(item.productName) ?? new Set()} -->
-							<CardProduct {item} {isInList} />
+							{#if productView === 'list'}
+								<ProductRow {item} {isInList} />
+							{:else}
+								<CardProduct {item} {isInList} />
+							{/if}
 						{/each}
 					</section>
 					<!--  -->

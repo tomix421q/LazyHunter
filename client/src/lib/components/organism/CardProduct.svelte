@@ -1,19 +1,12 @@
 <script lang="ts">
 	import { PUBLIC_API_URL } from '$env/static/public';
-	import Button from '../ui/button/button.svelte';
-	import { listProductStore, menuManager } from '$lib/store.svelte';
-	import { enhance } from '$app/forms';
-	import { toast } from 'svelte-sonner';
-	import type { ListItemInfo } from '../../../routes/allshops/[shop]/+page.svelte';
-	import { authClient } from '$lib/auth-client';
-	import { goto, invalidate } from '$app/navigation';
 	import type { components } from '$lib/api/apiSchema';
-	import type { ListType } from '$lib/utils/types';
-	import { Heart, Loader } from '@lucide/svelte';
 	import { Badge } from '$lib/components/ui/badge';
 	import TapTooltip from '$lib/components/atoms/TapTooltip.svelte';
+	import AddToListButton from '$lib/components/molecules/AddToListButton.svelte';
 	import { storeCountry, storeLabel } from '$lib/utils/stores';
 	import { formatLocalPrice } from '$lib/utils/localPrice';
+	import { offerCountdown } from '$lib/utils/offerCountdown';
 	import CategoryIcon from '$lib/components/atoms/CategoryIcon.svelte';
 	import { categoryInfo } from '$lib/utils/categories';
 
@@ -21,48 +14,13 @@
 
 	let {
 		item,
-		isInList: initialInList
+		isInList
 	}: { item: ProductType; isInList: { productPriceId: number; id: string } | undefined } = $props();
 
-	const session = authClient.useSession();
-
 	let productImage = $state('/noImg.png');
-	let isSaving = $state(false);
-	let localActiveListId = $state<string | undefined>(undefined);
-	let activeListId = $derived(
-		localActiveListId !== undefined ? localActiveListId : initialInList?.id
-	);
-
-	// not used
-	let choosedList = $state<Extract<ListType, 'shoppingList' | 'aiList'>>('shoppingList');
 
 	function handleImageError() {
 		productImage = '/noImg.png';
-	}
-
-	function whenActionEnd(validFrom: string, validUntil: string) {
-		if (!validUntil) return 'Neznámy stav';
-
-		const today = new Date();
-		const startDate = new Date(validFrom);
-		const endDate = new Date(validUntil);
-		const msInDay = 1000 * 60 * 60 * 24;
-
-		const diffToStart = Math.round((startDate.getTime() - today.getTime()) / msInDay);
-		const diffToEnd = Math.ceil((endDate.getTime() - today.getTime()) / msInDay);
-
-		if (diffToEnd < 0) {
-			return 'Skončilo';
-		}
-		if (diffToStart > 0) {
-			if (diffToStart === 1) return 'Začína zajtra';
-			return `Začína o ${diffToStart} dni`;
-		}
-
-		if (diffToEnd === 0) return 'Končí dnes';
-		if (diffToEnd === 1) return 'Končí zajtra';
-
-		return `${diffToEnd} dni do konca`;
 	}
 
 	let country = $derived(storeCountry(item.storeName));
@@ -79,66 +37,7 @@
 	class="group relative flex h-full w-full overflow-hidden rounded-2xl border border-border bg-card text-card-foreground shadow-lg ring-1 ring-chart-5 drop-shadow-2xl transition-all hover:shadow-md sm:max-h-[400px] sm:min-h-[300px] sm:flex-row"
 >
 	<!-- Action button -->
-	<form
-		method="POST"
-		use:enhance={({ formData }) => {
-			isSaving = true;
-			formData.set('productId', activeListId ? activeListId : String(item.id));
-			formData.set('listType', choosedList);
-
-			return async ({ update, result }) => {
-				isSaving = false;
-				if (result.type === 'success' && result.data) {
-					if (activeListId) {
-						const updatedItems = listProductStore.items.filter(
-							(i: any) => Number(i.productPriceId) !== Number(item.id)
-						);
-						listProductStore.setItems(updatedItems);
-						localActiveListId = undefined;
-					} else {
-						listProductStore.setItems([...listProductStore.items, result.data!.item]);
-						localActiveListId = (result.data as any).item.id;
-					}
-					toast.success(result.data?.message as string);
-					// invalidate('app:user-lists');
-				} else if (result.type === 'failure' && result.data) {
-					toast.error((result.data?.message as string) || 'Chyba servera');
-				} else if (result.type === 'redirect') {
-					toast.warning('Neautorizovaný uživatel ↪');
-					goto('/user');
-				} else {
-					toast('Ups, niečo zlyhalo.');
-				}
-				menuManager.closeAll();
-				// await update({ reset: false });
-			};
-		}}
-		class="absolute top-1.5 left-1.5 z-50 **:stroke-3 **:transition-all **:duration-150 **:ease-in *:hover:bg-gray-900"
-	>
-		<Button
-			type="submit"
-			size="icon"
-			variant="secondary"
-			title="Pridat do zoznamu"
-			class="*:size-5!"
-			formaction={activeListId !== undefined ? '?/removeProduct' : '?/addToList'}
-			onclick={() => {
-				choosedList = 'shoppingList';
-			}}
-			disabled={isSaving}
-		>
-			{#if activeListId}
-				<Heart class="fill-destructive stroke-destructive {isSaving ? 'animate-pulse' : ''}" />
-			{:else}
-				<Heart class="stroke-destructive {isSaving ? 'animate-pulse' : ''}" />
-			{/if}
-			<!-- <Heart 
-        class="stroke-destructive stroke-3 transition-all duration-150 ease-in
-               {activeListId ? 'fill-destructive' : 'fill-transparent'} 
-               {isSaving ? 'animate-pulse' : ''}" 
-      /> -->
-		</Button>
-	</form>
+	<AddToListButton productId={item.id} {isInList} class="absolute top-1.5 left-1.5" />
 
 	<!--  -->
 	<!-- Picture zone -->
@@ -166,7 +65,7 @@
 				{/if}
 				<span class="text-chart-1">·</span>
 				<span class="text-destructive uppercase"
-					>{whenActionEnd(item.validFrom, item.validUntil)}</span
+					>{offerCountdown(item.validFrom, item.validUntil)}</span
 				>
 			</p>
 			<p class="mt-1 flex items-center gap-1.5 text-[11px] text-muted-foreground sm:text-xs">

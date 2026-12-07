@@ -2,11 +2,12 @@ import { fail, redirect, error as svelteError, type Actions } from '@sveltejs/ki
 import type { PageServerLoad } from './$types';
 import { openapi } from '$lib/api/openapiClient';
 import { PUBLIC_API_URL } from '$env/static/public';
+import { parseProductView, PRODUCT_VIEW_COOKIE } from '$lib/utils/productView';
 
 // How long the first page load waits for products before streaming them instead
 const SSR_PRODUCTS_WAIT_MS = 3000;
 
-export const load = (async ({ url, params, setHeaders, depends, request, isDataRequest }) => {
+export const load = (async ({ url, params, setHeaders, depends, request, isDataRequest, cookies }) => {
 	depends('app:user-lists');
 
 	let mergedUserList: any[] = [];
@@ -113,6 +114,8 @@ export const load = (async ({ url, params, setHeaders, depends, request, isDataR
 
 	return {
 		searchQuery: searchStr,
+		// Read on the server so the first render already shows the chosen view (no layout jump)
+		productView: parseProductView(cookies.get(PRODUCT_VIEW_COOKIE)),
 		userProductsList: mergedUserList,
 		productsPromise: products ?? productsPromise
 	};
