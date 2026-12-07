@@ -177,7 +177,6 @@
 			{#if item.translatedName}
 				<TapTooltip
 					text={item.translatedName}
-					title={item.productName}
 					class="text-sm leading-5 font-extrabold text-chart-3 sm:text-xl"
 				>
 					<!-- Clamp inside the button: line-clamp on a <button> is unreliable in Safari -->
