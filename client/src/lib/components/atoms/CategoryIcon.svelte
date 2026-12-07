@@ -70,7 +70,7 @@
 		{/if}
 		<g
 			fill="currentColor"
-			fill-opacity={sketch ? 0.3 : 0.18}
+			fill-opacity={sketch ? 0.32 : 0.22}
 			transform={sketch ? 'translate(1.4 1.6)' : undefined}
 			{filter}
 		>
@@ -81,7 +81,7 @@
 		<g
 			fill="none"
 			stroke="currentColor"
-			stroke-width={sketch ? 1.6 : 1.75}
+			stroke-width={sketch ? 1.8 : 1.9}
 			stroke-linecap="round"
 			stroke-linejoin="round"
 			{filter}

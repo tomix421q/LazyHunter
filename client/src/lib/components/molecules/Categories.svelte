@@ -51,12 +51,13 @@
 <div class="flex flex-col gap-3">
 	<!-- Desktop: groups, then the categories of the open group -->
 	<nav aria-label="Kategórie" class="hidden flex-col gap-3 md:flex">
-		<div class="flex flex-wrap gap-2">
+		<div class="flex flex-wrap justify-center gap-3">
 			<CategoryTile
 				group="all"
 				label="Všetko"
 				pressed={openGroup === 'all' && selected.length === 0}
-				class="w-[84px]"
+				size={64}
+				class="w-24"
 				onclick={clearAll}
 			/>
 			{#each CATEGORY_GROUPS as group (group.id)}
@@ -65,7 +66,8 @@
 					label={group.label}
 					pressed={openGroup === group.id}
 					count={selectedInGroup(selected, group.id)}
-					class="w-[84px]"
+					size={64}
+					class="w-24"
 					onclick={() => openGroupTile(group.id)}
 				/>
 			{/each}
@@ -74,14 +76,15 @@
 		{#if openGroup !== 'all'}
 			<div
 				transition:slide={{ duration: 200 }}
-				class="flex flex-wrap gap-2 rounded-2xl border border-border bg-card p-3"
+				class="flex flex-wrap justify-center gap-2 rounded-2xl border border-border bg-card p-3"
 			>
 				{#each categoriesInGroup(openGroup) as cat (cat.key)}
 					<CategoryTile
 						category={cat.key}
 						label={cat.label}
 						pressed={selected.includes(cat.key)}
-						class="w-[84px]"
+						size={56}
+						class="w-24"
 						onclick={() => applyCategories(toggleCategory(selected, cat.key))}
 					/>
 				{/each}
@@ -96,7 +99,10 @@
 
 	<!-- Selected categories -->
 	{#if selected.length > 0}
-		<div class="flex flex-wrap items-center gap-2" transition:slide={{ duration: 150 }}>
+		<div
+			class="flex flex-wrap items-center gap-2 md:justify-center"
+			transition:slide={{ duration: 150 }}
+		>
 			{#each selected as key (key)}
 				{@const info = categoryInfo(key)}
 				<button

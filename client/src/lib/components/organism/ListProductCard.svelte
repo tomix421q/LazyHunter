@@ -101,7 +101,7 @@
 				</p>
 				{#if product.productPriceId}
 					<p class="mt-1 flex items-center gap-1.5 text-[11px] text-muted-foreground sm:text-xs">
-						<CategoryIcon category={product.productPrice!.category} size={22} />
+						<CategoryIcon category={product.productPrice!.category} size={26} />
 						{categoryInfo(product.productPrice!.category).label}
 					</p>
 				{/if}
