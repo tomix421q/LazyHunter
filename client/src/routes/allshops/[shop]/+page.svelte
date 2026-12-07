@@ -11,6 +11,7 @@
 	import Categories from '$lib/components/molecules/Categories.svelte';
 	import { Button } from '$lib/components/ui/button';
 	import { storeLabel, type StoreName } from '$lib/utils/stores';
+	import { categoryFilterHref } from '$lib/utils/categories';
 
 	export type ListItemInfo = {
 		id: string;
@@ -23,15 +24,11 @@
 	let params = $derived(page.params.shop?.toLowerCase());
 	let userItemsList = $derived(listProductStore.items);
 
-	let hasCategoryFilter = $derived(page.url.searchParams.has('category'));
-	// Same listing without the category filter, from the first page
-	let withoutCategoryHref = $derived.by(() => {
-		const query = new URLSearchParams(page.url.searchParams);
-		query.delete('category');
-		query.delete('page');
-		const qs = query.toString();
-		return `${page.url.pathname}${qs ? `?${qs}` : ''}`;
-	});
+	// Empty because of the category alone (a search term gets the general message)
+	let emptyByCategory = $derived(
+		page.url.searchParams.has('category') && !page.url.searchParams.get('search')
+	);
+	let withoutCategoryHref = $derived(categoryFilterHref(page.url, []));
 
 	$effect(() => {
 		if (data.userProductsList) {
@@ -99,7 +96,7 @@
 						>
 					</div>
 				{/if}
-				{#if result.data?.data.length === 0 && hasCategoryFilter}
+				{#if result.data?.data.length === 0 && emptyByCategory}
 					<div class="mx-auto mt-12 flex w-fit max-w-md flex-col items-center gap-4 text-center lg:mt-24">
 						<p class="text-lg font-bold text-foreground lg:text-2xl">
 							V tejto kategórii teraz nie sú žiadne akcie.

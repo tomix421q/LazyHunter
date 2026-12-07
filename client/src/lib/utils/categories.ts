@@ -18,6 +18,9 @@ export const CATEGORY_GROUPS = [
 
 export type CategoryGroupId = (typeof CATEGORY_GROUPS)[number]['id'];
 
+/** Tile of the filter's top row: a group, or "all" = Všetko (no filter). */
+export type CategoryFilterGroup = CategoryGroupId | 'all';
+
 /** Color group of a category; `none` is the grey of a missing or unknown category. */
 export type CategoryColor = CategoryGroupId | 'none';
 
@@ -38,7 +41,8 @@ const CATEGORIES: Record<CategoryKey, { label: string; group: CategoryGroupId }>
 	CESTOVINY_RYZA_STRUKOVINY: { label: 'Cestoviny, ryža, strukoviny', group: 'pantry' },
 	MUKA_CUKOR_PECENIE: { label: 'Múka, cukor, pečenie', group: 'pantry' },
 	KONZERVY_ZAVARANINY: { label: 'Konzervy a zaváraniny', group: 'pantry' },
-	OLEJE_OCTY_DOCHUCOVADLA: { label: 'Oleje, octy, dochucovadlá', group: 'pantry' },
+	// Soft hyphen: the word is wider than a mobile tile
+	OLEJE_OCTY_DOCHUCOVADLA: { label: 'Oleje, octy, dochucova­dlá', group: 'pantry' },
 	KORENINY_OMACKY: { label: 'Koreniny a omáčky', group: 'pantry' },
 	RANAJKY_CEREALIE_DEMY: { label: 'Raňajky, cereálie, džemy', group: 'pantry' },
 	MRAZENE_MASO_RYBY: { label: 'Mrazené mäso a ryby', group: 'frozen' },
@@ -98,9 +102,20 @@ export const selectedInGroup = (selected: CategoryKey[], group: CategoryGroupId)
 	selected.filter((key) => CATEGORIES[key].group === group).length;
 
 /** Group open in the filter on load: the one of the first selected category, else "Všetko". */
-export const initialGroup = (selected: CategoryKey[]): CategoryGroupId | 'all' =>
+export const initialGroup = (selected: CategoryKey[]): CategoryFilterGroup =>
 	selected.length > 0 ? CATEGORIES[selected[0]].group : 'all';
 
 /** Value for `?category=`, or null to leave the parameter out. */
 export const toCategoryParam = (selected: CategoryKey[]): string | null =>
 	selected.length > 0 ? selected.join(',') : null;
+
+/** Same listing with another category selection; other filters stay, paging starts over. */
+export function categoryFilterHref(url: URL, selected: CategoryKey[]): string {
+	const params = new URLSearchParams(url.searchParams);
+	const value = toCategoryParam(selected);
+	if (value) params.set('category', value);
+	else params.delete('category');
+	params.delete('page');
+	const query = params.toString();
+	return `${url.pathname}${query ? `?${query}` : ''}`;
+}

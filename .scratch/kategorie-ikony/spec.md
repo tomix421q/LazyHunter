@@ -1,6 +1,6 @@
 # Ikony kategórií
 
-Status: rozpracované
+Status: hotové v kóde na vetve `category-icons`; ostáva rozhodnúť, či kreslený vzhľad (`SKETCH`) ostane
 
 ## Cieľ
 
@@ -46,3 +46,5 @@ Návrhy (štýly, celá sada, rozloženia): [plátno](https://claude.ai/artifact
 | Dátum | Commit | Čo |
 |---|---|---|
 | 2026-12-07 | – | návrhy na plátne, grilling, spec |
+| 2026-12-07 | b43b742 | filter v dvoch pásoch (počítač) a spodný panel (mobil), 42 + 8 ikon, pastelové tokeny skupín, štítky výberu, prázdny stav, ikona a názov na karte a v zozname; nový filter začína od 1. strany výsledkov |
+| 2026-12-07 | – | review: otvorená skupina sa riadi URL aj pri zmene zvonka (späť, „Zrušiť filter“); kreslené ikony aj v dolnom páse; pri hľadaní všeobecný text prázdneho stavu; spoločný `categoryFilterHref`; zmazaný nepoužitý `globalStatesStore` |

@@ -9,38 +9,42 @@
 	import {
 		CATEGORY_GROUPS,
 		categoriesInGroup,
+		categoryFilterHref,
 		categoryInfo,
 		initialGroup,
 		parseCategoryParam,
 		selectedInGroup,
 		toCategoryParam,
 		toggleCategory,
-		type CategoryGroupId,
+		type CategoryFilterGroup,
 		type CategoryKey
 	} from '$lib/utils/categories';
 
 	// The URL is the source of truth for the selection (shareable, survives reload)
-	let selected = $derived(parseCategoryParam(page.url.searchParams.get('category')));
+	let categoryParam = $derived(page.url.searchParams.get('category'));
+	let selected = $derived(parseCategoryParam(categoryParam));
 
-	// Group whose categories show in the second row; "all" = no second row
-	let openGroup = $state<CategoryGroupId | 'all'>(
-		initialGroup(parseCategoryParam(page.url.searchParams.get('category')))
+	// Group the user opened, remembered with the `?category=` it belongs to. When the URL
+	// changes from outside the filter (back button, "Zrušiť filter" link) the choice no
+	// longer matches and the open group follows the URL again.
+	let groupChoice = $state<{ param: string | null; group: CategoryFilterGroup } | null>(null);
+	let openGroup = $derived<CategoryFilterGroup>(
+		groupChoice && groupChoice.param === categoryParam ? groupChoice.group : initialGroup(selected)
 	);
 
+	function openGroupTile(group: CategoryFilterGroup) {
+		groupChoice = { param: categoryParam, group };
+	}
+
 	function applyCategories(next: CategoryKey[]) {
-		const params = new URLSearchParams(page.url.searchParams);
-		const value = toCategoryParam(next);
-		if (value) params.set('category', value);
-		else params.delete('category');
-		// A new filter starts on the first page of results
-		params.delete('page');
-		const query = params.toString();
-		goto(`${page.url.pathname}${query ? `?${query}` : ''}`, { keepFocus: true, noScroll: true });
+		// Keep the group the user is in while the filter changes
+		groupChoice = { param: toCategoryParam(next), group: openGroup };
+		goto(categoryFilterHref(page.url, next), { keepFocus: true, noScroll: true });
 	}
 
 	function clearAll() {
-		openGroup = 'all';
-		applyCategories([]);
+		groupChoice = { param: null, group: 'all' };
+		goto(categoryFilterHref(page.url, []), { keepFocus: true, noScroll: true });
 	}
 </script>
 
@@ -62,7 +66,7 @@
 					pressed={openGroup === group.id}
 					count={selectedInGroup(selected, group.id)}
 					class="w-[84px]"
-					onclick={() => (openGroup = group.id)}
+					onclick={() => openGroupTile(group.id)}
 				/>
 			{/each}
 		</div>
@@ -77,7 +81,6 @@
 						category={cat.key}
 						label={cat.label}
 						pressed={selected.includes(cat.key)}
-						size={48}
 						class="w-[84px]"
 						onclick={() => applyCategories(toggleCategory(selected, cat.key))}
 					/>

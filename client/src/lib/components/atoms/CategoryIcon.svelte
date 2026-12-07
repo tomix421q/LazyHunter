@@ -21,14 +21,14 @@
 
 <script lang="ts">
 	import { cn } from '$lib/utils';
-	import { categoryInfo, type CategoryGroupId } from '$lib/utils/categories';
+	import { categoryInfo, type CategoryFilterGroup } from '$lib/utils/categories';
 	import { CATEGORY_ICONS, GROUP_ICONS } from '$lib/utils/categoryIcons';
 
 	type Props = {
 		/** Category value from the API; a missing or unknown one shows grey "Ostatné". */
 		category?: string | null;
 		/** Group tile icon instead of a category ("all" = Všetko). */
-		group?: CategoryGroupId | 'all';
+		group?: CategoryFilterGroup;
 		/** Tile size in px; the drawing takes a bit over half of it. */
 		size?: number;
 		class?: string;

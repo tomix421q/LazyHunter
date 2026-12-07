@@ -2,14 +2,14 @@
 	import { Check } from '@lucide/svelte';
 	import CategoryIcon from '$lib/components/atoms/CategoryIcon.svelte';
 	import { cn } from '$lib/utils';
-	import type { CategoryGroupId } from '$lib/utils/categories';
+	import type { CategoryFilterGroup } from '$lib/utils/categories';
 
 	type Props = {
 		label: string;
 		/** Category value (category tile) … */
 		category?: string | null;
 		/** … or group id (group tile). */
-		group?: CategoryGroupId | 'all';
+		group?: CategoryFilterGroup;
 		/** Selected category or open group: green ring, bold label. */
 		pressed?: boolean;
 		/** Number in the corner (selected categories inside a group); a check when pressed without one. */
@@ -65,7 +65,7 @@
 	</span>
 	<span
 		class={cn(
-			'text-xs leading-tight hyphens-auto break-words',
+			'text-xs leading-tight break-words',
 			pressed ? 'font-bold text-primary' : 'font-medium text-foreground'
 		)}>{label}</span
 	>

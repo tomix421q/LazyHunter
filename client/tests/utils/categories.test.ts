@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import {
 	categoriesInGroup,
+	categoryFilterHref,
 	categoryInfo,
 	initialGroup,
 	parseCategoryParam,
@@ -46,6 +47,17 @@ describe('category URL parameter', () => {
 
 	test('drops unknown and repeated values from a hand-edited link', () => {
 		expect(parseCategoryParam('SYRY,<script>,syry,SYRY,PIVO')).toEqual(['SYRY', 'PIVO']);
+	});
+
+	test('a new selection keeps the search, starts on page 1 and drops an empty category', () => {
+		const url = new URL('https://lazyhunter.eu/allshops/lidl?search=syr&page=3&category=PIVO');
+		expect(categoryFilterHref(url, ['SYRY', 'PIVO'])).toBe(
+			'/allshops/lidl?search=syr&category=SYRY%2CPIVO'
+		);
+		expect(categoryFilterHref(url, [])).toBe('/allshops/lidl?search=syr');
+		expect(categoryFilterHref(new URL('https://lazyhunter.eu/allshops/all?category=SYRY'), [])).toBe(
+			'/allshops/all'
+		);
 	});
 
 	test('writes the selection back, or nothing when no category is selected', () => {

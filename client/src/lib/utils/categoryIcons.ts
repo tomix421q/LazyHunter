@@ -1,8 +1,9 @@
-import type { CategoryGroupId, CategoryKey } from '$lib/utils/categories';
+import type { CategoryFilterGroup, CategoryKey } from '$lib/utils/categories';
 
 /** One stroke of a 24 × 24 icon; `fill` marks the main shape tinted in the group color. */
 export type IconShape = { d: string; fill: boolean };
 
+// One-letter names keep the long path tables readable: L = line only, F = line + tinted fill
 const L = (d: string): IconShape => ({ d, fill: false });
 const F = (d: string): IconShape => ({ d, fill: true });
 
@@ -262,7 +263,7 @@ export const CATEGORY_ICONS: Record<CategoryKey, IconShape[]> = {
 };
 
 /** Icons of the group tiles, plus "Všetko". */
-export const GROUP_ICONS: Record<CategoryGroupId | 'all', IconShape[]> = {
+export const GROUP_ICONS: Record<CategoryFilterGroup, IconShape[]> = {
 	all: [
 		F(rect(4, 4, 7, 7, 1.5)),
 		L(rect(13, 4, 7, 7, 1.5)),
