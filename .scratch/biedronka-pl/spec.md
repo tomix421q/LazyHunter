@@ -48,7 +48,7 @@ Slováci pri poľských hraniciach (autor aj známi) chodia nakupovať do poľsk
 - **Párovanie letákov podľa dátumov (ako pri Lidli):** pondelkový a štvrtkový leták majú rôzne dátumy. Prechod cez všetky aktuálne letáky poistí, že sa pri zlyhaní jednej noci leták nepreskočí.
 - **Tempo scrapingu ostáva:** `concurrency: 2`, pauza 2 s po strane.
 - **Bez filtra krajiny a bez poľského UI:** stačí filter obchodov a odznak PL.
-- **Ručný lov cez príkaz v Coolify, nie admin stránku:** nepribudne verejný endpoint, ktorý spúšťa platené volania. Admin stránka (spolu s prehľadom `ErrorNotifier`) ostáva v pláne.
+- **Ručný lov cez príkaz v Coolify, nie admin stránku:** nepribudne verejný endpoint, ktorý spúšťa platené volania, a admin stránka na lov netreba. Návod je v `server/README.md`.
 
 ## Mimo rozsahu
 
