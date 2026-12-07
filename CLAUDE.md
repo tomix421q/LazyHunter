@@ -61,7 +61,18 @@ Verejná bezplatná webka (`lazyhunter.eu`, UI len po slovensky), ktorá zbiera 
 - Komponenty organizuj podľa veľkosti: `atoms/` (prenositeľné stavebné kamene), `molecules/` (zložené celky), `organism/` (sekcie stránky).
 - Chýbajúci univerzálny komponent najprv navrhni v chate (rozhranie cez `$props()` alebo kompozícia cez snippets `{@render children()}`), až potom ho vytvor.
 - Farby len cez sémantické tokeny (`bg-card`, `bg-background`, `text-primary`, `text-muted-foreground`, `border-border`). Nová farba = nový token v `$lib/styles/layout.css`.
+- Opakujúce sa skupiny Tailwind tried sú projektové triedy v `$lib/styles/layout.css` (`.cardNormalize`, `.inputNormalize`, `.formNormalize`, `.listNormalize`). Použi ich, nové pridaj tam.
+- Ikony sú z `@lucide/svelte`.
 - Téma je predvolene svetlá so zelenou `primary` a fontom Inter, s prepínačom na tmavú (`mode-watcher`).
+
+## Pomocné funkcie
+
+- Pred písaním novej pomocnej logiky najprv skontroluj existujúce:
+  - klient: `client/src/lib/utils/` (napr. formátovanie dátumu v `help.ts`),
+  - server: `server/src/utils/` (`normalize`, `search`, `handleError`).
+- Nové univerzálne funkcie píš čisto, typovo bezpečne a bez závislosti na doméne, aby boli prenositeľné. Doménovú logiku nechaj pri jej module (napr. `server/src/mcp/productQuery.ts`).
+- Zmenu existujúcej zdieľanej funkcie najprv navrhni a vysvetli dôvod.
+- `client/src/lib/utils.ts` (`cn`) je generovaný shadcn, needituj ho.
 
 ## Kód a review
 
