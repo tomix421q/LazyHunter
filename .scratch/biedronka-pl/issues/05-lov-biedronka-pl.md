@@ -8,6 +8,12 @@ Implementácia:
 - `toAiProduct` po kontrole párov cien a výpočte zľavy (všetko v PLN) prepočíta `price` / `originalPrice` na EUR a PLN nechá v `localPrice` / `localOriginalPrice`. Ak sa pôvodná cena po prepočte rovná akciovej, zahodí sa; položka s cenou 0 € po zaokrúhlení sa neuloží.
 - `moreInfo` je po slovensky, sumy v ňom a v `unitPrice` sú v zł.
 - `searchName` je zatiaľ len z poľského názvu (tiket 06).
+- Skúšobný lov: `cd server && bun run hunt:trial BIEDRONKA_PL 3` (prvý neulovený leták, prvé 3 strany, leták sa neoznačí ako ulovený, beží len proti lokálnej DB).
+
+## Skúšobný lov 2026-12-07 (lokálna DB, 3 strany)
+
+- Kurz ECB, výber letáku (pondelkový 07.–13. 12., 91 strán) a sťahovanie strán fungujú.
+- Gemini Flex dvakrát po sebe vrátil na všetkých 15 pokusov `503 UNAVAILABLE: This model is currently experiencing high demand`, takže sa nič neuložilo. Treba zopakovať, keď Flex nebude preťažený (napr. večer alebo v noci).
 
 - Prompt (spoločný, špecifiká obchodu v ňom ako pri Lidl Plus): pre `BIEDRONKA_PL`
   - `productName` nechať po poľsky, nové pole `translatedName` = slovenský preklad,

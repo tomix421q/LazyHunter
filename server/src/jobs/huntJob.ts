@@ -14,7 +14,13 @@ type LeafletHuntResult = {
   validUntil: Date
 }
 
-export async function runHuntJob(shopName: SHOPNAME) {
+/**
+ * Trial hunt for checking a new shop or prompt on the local DB: only the first leaflet not hunted yet,
+ * only its first `maxPages` pages, and the leaflet is not recorded as hunted (a full hunt still takes it).
+ */
+export type HuntTrial = { maxPages: number }
+
+export async function runHuntJob(shopName: SHOPNAME, trial?: HuntTrial) {
   const source = leafletSources[shopName]
   if (!source) {
     console.log(`⏭️ Lov pre ${shopName} este nie je implementovany. Preskakujem.`)
@@ -70,8 +76,10 @@ export async function runHuntJob(shopName: SHOPNAME) {
 
   const hunted: LeafletHuntResult[] = []
   for (const leaflet of sourceResult.leaflets) {
-    const result = await huntLeaflet(shopName, leaflet, exchangeRate)
-    if (result) hunted.push(result)
+    const result = await huntLeaflet(shopName, leaflet, exchangeRate, trial)
+    if (!result) continue
+    hunted.push(result)
+    if (trial) break
   }
   if (hunted.length === 0) return
 
@@ -88,6 +96,7 @@ async function huntLeaflet(
   shopName: SHOPNAME,
   leaflet: Leaflet,
   exchangeRate: LeafletCurrency | undefined,
+  trial: HuntTrial | undefined,
 ): Promise<LeafletHuntResult | undefined> {
   let savedPages = 0
   let savedProducts = 0
@@ -242,17 +251,22 @@ async function huntLeaflet(
     console.log(`Strana ${pageNumber} spracovana`)
   }
 
-  await pMap(leaflet.imagesUrl, processSinglePage, { concurrency: 2 })
+  const pages = trial ? leaflet.imagesUrl.slice(0, trial.maxPages) : leaflet.imagesUrl
+  await pMap(pages, processSinglePage, { concurrency: 2 })
 
-  await prisma.leafletsDate.create({
-    data: {
-      shopName: shopName,
-      validFrom: leaflet.validFrom,
-      validUntil: leaflet.validUntil,
-    },
-  })
+  if (trial) {
+    console.log(`🧪 Skusobny lov ${shopName}: ${pages.length} z ${leaflet.imagesUrl.length} stran, letak neoznacujem ako uloveny`)
+  } else {
+    await prisma.leafletsDate.create({
+      data: {
+        shopName: shopName,
+        validFrom: leaflet.validFrom,
+        validUntil: leaflet.validUntil,
+      },
+    })
+  }
   console.log(
-    `✅ Hotovo!, pre ${shopName}. Datum letaku: ${JSON.stringify(leaflet.validFrom)}-${JSON.stringify(leaflet.validUntil)}. Pocet stran ${leaflet.imagesUrl.length}`,
+    `✅ Hotovo!, pre ${shopName}. Datum letaku: ${JSON.stringify(leaflet.validFrom)}-${JSON.stringify(leaflet.validUntil)}. Pocet stran ${pages.length}`,
   )
   return { savedPages, savedProducts, validFrom: leaflet.validFrom, validUntil: leaflet.validUntil }
 }

@@ -76,7 +76,8 @@ export const aiService = {
         return {
           products: [],
           success: false,
-          error: `Model nestíha (Chyba ${error.status}). Skús to o chvíľu.`,
+          // Keep Google's message: a 503 can also mean an unavailable tier or model, not just load
+          error: `Model nestíha (Chyba ${error.status}). Skús to o chvíľu. ${String(error.message ?? '').slice(0, 500)}`,
         }
       }
       console.error('❌ Chyba v aiService:', error)
