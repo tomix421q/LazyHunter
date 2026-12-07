@@ -46,7 +46,7 @@ Verejná bezplatná webka (`lazyhunter.eu`, UI len po slovensky), ktorá zbiera 
 
 - Lov (`runHuntJob`) a worker spúšťaj len po súhlase: každá strana letáku je platené volanie Gemini a lov zapisuje do DB.
 - Tempo scrapingu (`concurrency: 2`, pauza 2 s po strane) je zámerne šetrné voči `akcneletaky.sk`; meň ho len po dohode.
-- **Nový obchod:** hodnota do enumu `SHOPNAME` + `case` v `runHuntJob` s URL letáku (`<obchod>.akcneletaky.sk` a `img.akcneletaky.sk/<obchod>/letak`). Prompt je spoločný a klient berie obchody z `/api/availablestores`; špecifiká obchodu (napr. Lidl Plus pri `cardRequired`) patria do promptu.
+- **Nový obchod:** hodnota do enumu `SHOPNAME` + záznam v `leafletSources` (`server/src/services/leafletSources/index.ts`), pre akcneletaky stačí `akcneletakySource('<obchod>')`. Iný web = nová implementácia `LeafletSource` (obchod → zoznam letákov). Prompt je spoločný a klient berie obchody z `/api/availablestores`; špecifiká obchodu (napr. Lidl Plus pri `cardRequired`) patria do promptu.
 - **Kategórie:** enum `Category` je jediný zoznam. Prompt sa prispôsobí sám; v klientovi (`Categories.svelte`) doplň slovenský popis.
 
 ## Kontrakt klient ↔ server

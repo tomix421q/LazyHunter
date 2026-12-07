@@ -1,6 +1,6 @@
 # Zdroj letáku ako rozhranie
 
-Status: ready-for-human
+Status: hotové (2026-12-07)
 Blocked by: 01
 
 Refaktoring: návrh rozhrania najprv ukázať v chate, aplikovať až po súhlase.

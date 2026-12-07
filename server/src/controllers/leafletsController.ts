@@ -14,7 +14,7 @@ export const leafletsController = {
           message: 'Hotovo',
           savedPages: result.savedPages,
           savedProducts: result.savedProducts,
-          datesUsed: result.dates,
+          leaflets: result.leaflets,
         },
         200,
       )

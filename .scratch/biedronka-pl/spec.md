@@ -1,6 +1,6 @@
 # Biedronka PL (poľská Biedronka)
 
-Status: implementácia prebieha (tiket 01 hotový v kóde)
+Status: implementácia prebieha (tikety 01 a 02 hotové v kóde)
 
 ## Cieľ
 
@@ -55,6 +55,7 @@ Slováci pri poľských hraniciach (autor aj známi) chodia nakupovať do poľsk
 |---|---|---|
 | 2026-12-07 | – | grilling, prieskum zdrojov, spec a tikety |
 | 2026-12-07 | – | tiket 01: `BIEDRONKA_PL`, stĺpce lokálnej ceny a prekladu, API kontrakt, lov zatiaľ preskakuje |
+| 2026-12-07 | – | tiket 02: `LeafletSource` + `leafletSources` namiesto `switch`, lov prejde všetky letáky zdroja; testy na uloženom HTML; vypnutá neautentifikovaná `POST /api/trigger-hunt` |
 
 ## Tikety
 

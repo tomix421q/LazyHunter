@@ -33,19 +33,6 @@ export type AiVisionResult = {
   error?: Error | string
 }
 
-export type CheerioResult =
-  | {
-      ok: true
-      imagesUrl: string[] | []
-      validFrom: Date
-      validUntil: Date
-      leafletId: string
-    }
-  | {
-      ok: false
-      error: Error | string
-    }
-
 export type PaginationMeta = {
   total: number
   page: number

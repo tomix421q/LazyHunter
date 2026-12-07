@@ -2,86 +2,80 @@ import pMap from 'p-map'
 import { SHOPNAME } from '../../prisma/generated/prisma/enums'
 import { prisma } from '../db/db'
 import { aiService } from '../services/aiService'
-import { cheerioService } from '../services/cheerioService'
 import { imageService } from '../services/imageService'
+import { leafletSources, type Leaflet } from '../services/leafletSources'
 import { AiProductSchema, type AiProduct } from '../schemas/huntJobSchema'
 
-export async function runHuntJob(shopName: SHOPNAME) {
-  let scraperResult
-  let savedPages = 0
-  let savedProducts = 0
+type LeafletHuntResult = {
+  savedPages: number
+  savedProducts: number
+  validFrom: Date
+  validUntil: Date
+}
 
-  switch (shopName) {
-    case SHOPNAME.LIDL:
-      scraperResult = await cheerioService.getImages('https://lidl.akcneletaky.sk/', 'https://img.akcneletaky.sk/lidl/letak')
-      break
-    case SHOPNAME.BILLA:
-      scraperResult = await cheerioService.getImages('https://billa.akcneletaky.sk/', 'https://img.akcneletaky.sk/billa/letak')
-      break
-    case SHOPNAME.BIEDRONKA:
-      scraperResult = await cheerioService.getImages(
-        'https://biedronka.akcneletaky.sk/',
-        'https://img.akcneletaky.sk/biedronka/letak',
-      )
-      break
-    case SHOPNAME.COOP:
-      scraperResult = await cheerioService.getImages('https://coop.akcneletaky.sk/', 'https://img.akcneletaky.sk/coop/letak')
-      break
-    case SHOPNAME.KAUFLAND:
-      scraperResult = await cheerioService.getImages(
-        'https://kaufland.akcneletaky.sk/',
-        'https://img.akcneletaky.sk/kaufland/letak',
-      )
-      break
-    case SHOPNAME.TESCO:
-      scraperResult = await cheerioService.getImages('https://tesco.akcneletaky.sk/', 'https://img.akcneletaky.sk/tesco/letak')
-      break
-    case SHOPNAME.BIEDRONKA_PL:
-      // Leaflet source and PLN conversion are not wired yet; skip so the nightly hunt keeps going
-      console.log(`⏭️ Lov pre ${shopName} este nie je implementovany. Preskakujem.`)
-      return
-    default:
-      console.error(`❌ Neznamy obchod: ${shopName}`)
-      return
+export async function runHuntJob(shopName: SHOPNAME) {
+  const source = leafletSources[shopName]
+  if (!source) {
+    console.log(`⏭️ Lov pre ${shopName} este nie je implementovany. Preskakujem.`)
+    return
   }
 
-  //
-  // CHEERIO
-  if (scraperResult.ok) {
-    const existingLeaflet = await prisma.leafletsDate.findFirst({
-      where: {
-        shopName: shopName,
-        validFrom: scraperResult.validFrom,
-        validUntil: scraperResult.validUntil,
-      },
-    })
-    if (existingLeaflet) {
-      console.log(
-        `Letak pre ${shopName} (${scraperResult.validFrom.toISOString().split('T')[0]} - ${scraperResult.validUntil.toISOString().split('T')[0]}) uz mame. Preskakujem lov!`,
-      )
-      return
-    }
-    if (!scraperResult.imagesUrl) {
-      await prisma.errorNotifier.create({
-        data: {
-          shopName: shopName,
-          errorType: 'CHEEERIO',
-          message: `❌ Cheerio nenaslo ziadne obrazky produktov pre ${shopName}`,
-        },
-      })
-      console.log(`❌ Cheerio nenaslo ziadne obrazky produktov. Koncim job`)
-      return
-    }
-  } else {
+  const sourceResult = await source.fetchLeaflets()
+  if (!sourceResult.ok) {
     await prisma.errorNotifier.create({
       data: {
         shopName: shopName,
         errorType: 'CHEEERIO',
         message: `❌ Problem s fetchom stranky letaku pre obchod: ${shopName}`,
-        moreInfo: scraperResult.error as string,
+        moreInfo: sourceResult.error,
       },
     })
     console.log(`Problem s fetchom stranky letaku pre obchod: ${shopName}`)
+    return
+  }
+
+  const hunted: LeafletHuntResult[] = []
+  for (const leaflet of sourceResult.leaflets) {
+    const result = await huntLeaflet(shopName, leaflet)
+    if (result) hunted.push(result)
+  }
+  if (hunted.length === 0) return
+
+  return {
+    ok: true,
+    savedPages: hunted.reduce((sum, r) => sum + r.savedPages, 0),
+    savedProducts: hunted.reduce((sum, r) => sum + r.savedProducts, 0),
+    leaflets: hunted.map(({ validFrom, validUntil }) => ({ validFrom, validUntil })),
+  }
+}
+
+/** Hunts one leaflet unless it was already hunted (matched by shop + dates). */
+async function huntLeaflet(shopName: SHOPNAME, leaflet: Leaflet): Promise<LeafletHuntResult | undefined> {
+  let savedPages = 0
+  let savedProducts = 0
+
+  const existingLeaflet = await prisma.leafletsDate.findFirst({
+    where: {
+      shopName: shopName,
+      validFrom: leaflet.validFrom,
+      validUntil: leaflet.validUntil,
+    },
+  })
+  if (existingLeaflet) {
+    console.log(
+      `Letak pre ${shopName} (${leaflet.validFrom.toISOString().split('T')[0]} - ${leaflet.validUntil.toISOString().split('T')[0]}) uz mame. Preskakujem lov!`,
+    )
+    return
+  }
+  if (leaflet.imagesUrl.length === 0) {
+    await prisma.errorNotifier.create({
+      data: {
+        shopName: shopName,
+        errorType: 'CHEEERIO',
+        message: `❌ Cheerio nenaslo ziadne obrazky produktov pre ${shopName}`,
+      },
+    })
+    console.log(`❌ Cheerio nenaslo ziadne obrazky produktov. Koncim job`)
     return
   }
 
@@ -115,9 +109,9 @@ export async function runHuntJob(shopName: SHOPNAME) {
         const { products, success, error } = await aiService.visionImageWithAi({
           imageBuffer: pageBuffer,
           storeName: shopName as SHOPNAME,
-          leafletId: scraperResult.leafletId,
-          validFrom: scraperResult.validFrom,
-          validUntil: scraperResult.validUntil,
+          leafletId: leaflet.leafletId,
+          validFrom: leaflet.validFrom,
+          validUntil: leaflet.validUntil,
           page: pageNumber,
         })
         if (success) {
@@ -209,22 +203,17 @@ export async function runHuntJob(shopName: SHOPNAME) {
     console.log(`Strana ${pageNumber} spracovana`)
   }
 
-  await pMap(scraperResult.imagesUrl, processSinglePage, { concurrency: 2 })
+  await pMap(leaflet.imagesUrl, processSinglePage, { concurrency: 2 })
 
   await prisma.leafletsDate.create({
     data: {
       shopName: shopName,
-      validFrom: scraperResult.validFrom,
-      validUntil: scraperResult.validUntil,
+      validFrom: leaflet.validFrom,
+      validUntil: leaflet.validUntil,
     },
   })
   console.log(
-    `✅ Hotovo!, pre ${shopName}. Datum letaku: ${JSON.stringify(scraperResult.validFrom)}-${JSON.stringify(scraperResult.validUntil)}. Pocet stran ${scraperResult.imagesUrl.length}`,
+    `✅ Hotovo!, pre ${shopName}. Datum letaku: ${JSON.stringify(leaflet.validFrom)}-${JSON.stringify(leaflet.validUntil)}. Pocet stran ${leaflet.imagesUrl.length}`,
   )
-  return {
-    ok: true,
-    savedPages: savedPages,
-    savedProducts: savedProducts,
-    dates: { validFrom: scraperResult.validFrom, validUntil: scraperResult.validUntil },
-  }
+  return { savedPages, savedProducts, validFrom: leaflet.validFrom, validUntil: leaflet.validUntil }
 }
