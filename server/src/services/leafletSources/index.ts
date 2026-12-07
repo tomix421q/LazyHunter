@@ -10,7 +10,8 @@ export const leafletSources: Record<SHOPNAME, LeafletSource | null> = {
   [SHOPNAME.COOP]: akcneletakySource('coop'),
   [SHOPNAME.KAUFLAND]: akcneletakySource('kaufland'),
   [SHOPNAME.TESCO]: akcneletakySource('tesco'),
-  // Leaflet source and PLN conversion are not wired yet
+  // Source is ready (gazetkiSource('biedronka', ALLOWED_BIEDRONKA_LEAFLETS)); wire it with PLN conversion and the prompt (ticket 05),
+  // otherwise the hunt would pay for ~180 pages and store PLN prices as EUR
   [SHOPNAME.BIEDRONKA_PL]: null,
 }
 

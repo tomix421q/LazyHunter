@@ -5,7 +5,10 @@ export type Leaflet = {
   imagesUrl: string[]
 }
 
-export type LeafletSourceResult = { ok: true; leaflets: Leaflet[] } | { ok: false; error: string }
+export type LeafletSourceResult =
+  /** `warnings`: problems that did not stop the hunt (skipped card, trimmed pages); logged to ErrorNotifier */
+  | { ok: true; leaflets: Leaflet[]; warnings?: string[] }
+  | { ok: false; error: string }
 
 /** Where a shop's current leaflets come from. */
 export type LeafletSource = {

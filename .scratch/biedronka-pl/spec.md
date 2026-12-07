@@ -1,6 +1,6 @@
 # Biedronka PL (poľská Biedronka)
 
-Status: implementácia prebieha (tikety 01 a 02 hotové v kóde)
+Status: implementácia prebieha (tikety 01–03 hotové v kóde)
 
 ## Cieľ
 
@@ -11,7 +11,8 @@ Slováci pri poľských hraniciach (autor aj známi) chodia nakupovať do poľsk
 - **Obchod:** nová hodnota `BIEDRONKA_PL` v `SHOPNAME`, v UI ako „Biedronka-PL“ s odznakom PL. Existujúca `BIEDRONKA` je slovenská Biedronka z `biedronka.akcneletaky.sk` (funguje, EUR) a ostáva bez zmeny.
 - **Zdroj letákov:** `https://www.gazetkipromocyjne.net/biedronka/` (WordPress HTML, Cheerio, bez JS).
   - Aktuálne letáky sú v `.gp-current-list` → `div.gp-leaflet-card`.
-  - Obrázky strán sú v atribúte `data-items="[{w,h,src:'/wp-content/uploads/pdf/cache/<id>/<n>.jpg'},…]"` (JPG 815×1280, ~250 KB). ID má premenlivý prefix (`4__`, `0__`, `115976__`), preto ho treba parsovať, nie skladať.
+  - Obrázky strán sú v atribúte `data-items`: platný JSON zakódovaný cez `&quot;`, `[{w,h,src:"/wp-content/uploads/pdf/cache/<id>/<n>.jpg"},…]` (JPG 815×1280, ~250 KB). Medzi stranami sú reklamy `{html}` bez `src`, tie sa preskakujú.
+  - Hlavný leták je aj v archíve (`.gp-archive-list`), preto sa berie len `.gp-current-list`. ID má premenlivý prefix (`4__`, `0__`, `115976__`), preto ho treba parsovať, nie skladať.
   - Dátumy sú v `.gp-timeline__start` / `.gp-timeline__end` a typ letáku je v `aria-label` tlačidla („Przeglądaj gazetkę Biedronka, 07/12/2026 – 13/12/2026, …, Codziennie niskie ceny od poniedziałku“).
 - **Ktoré letáky:** len hlavné potravinové „Codziennie niskie ceny od poniedziałku“ a „… od czwartku“ (zoznam povolených názvov). Strop je 120 strán na leták (hlavný leták má ~90 strán).
 - **Viac letákov naraz:** zdroj vráti všetky aktuálne povolené letáky a lov spracuje každý, ktorý ešte nemáme. Spracovaný leták sa páruje podľa obchodu a dátumov ako doteraz (`LeafletsDate` bez zmeny schémy).
@@ -56,6 +57,7 @@ Slováci pri poľských hraniciach (autor aj známi) chodia nakupovať do poľsk
 | 2026-12-07 | – | grilling, prieskum zdrojov, spec a tikety |
 | 2026-12-07 | – | tiket 01: `BIEDRONKA_PL`, stĺpce lokálnej ceny a prekladu, API kontrakt, lov zatiaľ preskakuje |
 | 2026-12-07 | – | tiket 02: `LeafletSource` + `leafletSources` namiesto `switch`, lov prejde všetky letáky zdroja; testy na uloženom HTML; vypnutá neautentifikovaná `POST /api/trigger-hunt` |
+| 2026-12-07 | – | tiket 03: zdroj `gazetkiSource` (povolené letáky, strop 120 strán, `warnings` zo zdroja do `ErrorNotifier`), testy na uloženom HTML; v love zatiaľ nezapojený (zapojí tiket 05) |
 
 ## Tikety
 

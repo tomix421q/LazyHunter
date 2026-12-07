@@ -33,6 +33,17 @@ export async function runHuntJob(shopName: SHOPNAME) {
     console.log(`Problem s fetchom stranky letaku pre obchod: ${shopName}`)
     return
   }
+  for (const warning of sourceResult.warnings ?? []) {
+    await prisma.errorNotifier.create({
+      data: {
+        shopName: shopName,
+        errorType: 'CHEEERIO',
+        message: `⚠️ Upozornenie zo zdroja letaku pre ${shopName}`,
+        moreInfo: warning,
+      },
+    })
+    console.warn(`⚠️ [${shopName}] ${warning}`)
+  }
 
   const hunted: LeafletHuntResult[] = []
   for (const leaflet of sourceResult.leaflets) {
