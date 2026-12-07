@@ -13,7 +13,13 @@ Implementácia:
 ## Skúšobný lov 2026-12-07 (lokálna DB, 3 strany)
 
 - Kurz ECB, výber letáku (pondelkový 07.–13. 12., 91 strán) a sťahovanie strán fungujú.
-- Gemini Flex dvakrát po sebe vrátil na všetkých 15 pokusov `503 UNAVAILABLE: This model is currently experiencing high demand`, takže sa nič neuložilo. Treba zopakovať, keď Flex nebude preťažený (napr. večer alebo v noci).
+- Gemini Flex dvakrát po sebe vrátil na všetkých 15 pokusov `503 UNAVAILABLE: This model is currently experiencing high demand`, takže sa nič neuložilo.
+- Tretí beh na standard tieri (`--standard`, len pre skúšobný lov; produkcia ostáva na Flexe): 3 strany, 9 ponúk, všetky s fotkou.
+  - Názvy po poľsky, preklad v poriadku („Twaróg sernikowy Delikate“ → „Tvaroh na cheesecake Delikate“).
+  - Prepočet 4,43: 9,99 zł → 2,26 €; `localPrice`, `localOriginalPrice`, `exchangeRate` vyplnené.
+  - Moja Biedronka → `cardRequired = true`, `moreInfo` po slovensky so sumami v zł („Pri kúpe 2 ks (1+1 zdarma) … Bez karty 9,99 zł“).
+  - Ponuky „len v utorok 8. 12.“ dostali vlastnú jednodňovú platnosť.
+  - Pri cenách s kartou model dáva do `originalPrice` cenu bez karty („Mleko UHT“ 1,99 / 4,49 zł, −56 %). V Biedronke je cena bez karty zároveň bežná cena a percento v letáku k nej sedí, takže to necháme.
 
 - Prompt (spoločný, špecifiká obchodu v ňom ako pri Lidl Plus): pre `BIEDRONKA_PL`
   - `productName` nechať po poľsky, nové pole `translatedName` = slovenský preklad,

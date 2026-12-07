@@ -20,6 +20,7 @@ export const aiService = {
     page,
     leafletId,
     exchangeRate,
+    standardTier,
   }: AiVisionInput): Promise<AiVisionResult> => {
     try {
       const base64Image = imageBuffer.toString('base64')
@@ -45,7 +46,8 @@ export const aiService = {
           httpOptions: { timeout: 60000 },
           responseMimeType: 'application/json',
           responseJsonSchema: aiResponseJsonSchema,
-          serviceTier: ServiceTier.FLEX,
+          // Flex is about half the price; standard only for trial hunts when Flex is overloaded
+          serviceTier: standardTier ? ServiceTier.STANDARD : ServiceTier.FLEX,
         },
       })
 

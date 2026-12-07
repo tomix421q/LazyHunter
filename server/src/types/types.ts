@@ -19,7 +19,11 @@ export type DateContext = {
   validUntil: Date | null
 }
 
-export type AiVisionInput = LeafletPageContext & { imageBuffer: Buffer }
+export type AiVisionInput = LeafletPageContext & {
+  imageBuffer: Buffer
+  /** Standard Gemini tier instead of Flex (trial hunts only) */
+  standardTier?: boolean
+}
 
 export type AiVisionResult = {
   products: AiProduct[]

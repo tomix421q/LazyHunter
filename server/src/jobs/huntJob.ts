@@ -18,7 +18,11 @@ type LeafletHuntResult = {
  * Trial hunt for checking a new shop or prompt on the local DB: only the first leaflet not hunted yet,
  * only its first `maxPages` pages, and the leaflet is not recorded as hunted (a full hunt still takes it).
  */
-export type HuntTrial = { maxPages: number }
+export type HuntTrial = {
+  maxPages: number
+  /** Standard Gemini tier instead of Flex, e.g. when Flex returns 503 (full price) */
+  standardTier?: boolean
+}
 
 export async function runHuntJob(shopName: SHOPNAME, trial?: HuntTrial) {
   const source = leafletSources[shopName]
@@ -161,6 +165,7 @@ async function huntLeaflet(
           validUntil: leaflet.validUntil,
           page: pageNumber,
           exchangeRate,
+          standardTier: trial?.standardTier,
         })
         if (success) {
           productsResult = products
