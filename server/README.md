@@ -20,7 +20,7 @@ Obchody: `LIDL`, `BILLA`, `COOP`, `BIEDRONKA`, `KAUFLAND`, `TESCO`, `BIEDRONKA_P
 Čo príkaz robí:
 
 - Loví **len zadaný obchod**, ostatné obchody tokeny neminú.
-- Je to rovnaký lov ako nočný: Gemini Flex, všetky aktuálne letáky obchodu. Leták, ktorý už je v `LeafletsDate`, preskočí, takže opakované spustenie nič nestojí.
+- Je to rovnaký lov ako nočný: Gemini Flex, všetky aktuálne letáky obchodu. Leták, ktorý už je v `LeafletsDate`, preskočí; pri nedokončenom letáku (< 80 % úspešných strán) preskočí strany, ktoré už majú ponuky. Opakované spustenie teda platí len za chýbajúce strany.
 - Na konci vypíše počet uložených strán a ponúk. Chyby idú do `ErrorNotifier` (`bunx prisma studio`).
 
 Pozor:

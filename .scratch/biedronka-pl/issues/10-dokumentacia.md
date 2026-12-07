@@ -1,6 +1,6 @@
 # Dokumentácia: CLAUDE.md a GLOSSARY.md
 
-Status: ready-for-agent
+Status: hotové (2026-12-07)
 Blocked by: 05
 
 - `CLAUDE.md`: zdroje dát sú dva (`akcneletaky.sk` pre SK obchody, `gazetkipromocyjne.net` pre `BIEDRONKA_PL`), postup „Nový obchod“ cez zdroj letáku namiesto `case` v `runHuntJob`.

@@ -68,6 +68,7 @@ Slováci pri poľských hraniciach (autor aj známi) chodia nakupovať do poľsk
 | 2026-12-07 | – | tiket 05: zdroj Biedronky PL zapojený do lovu, `translatedName` a poznámka obchodu v prompte, prepočet PLN → EUR v `toAiProduct`, kurz raz na lov (bez kurzu sa lov preskočí); ostrý lov ešte neprebehol |
 | 2026-12-07 | – | skúšobný lov `hunt:trial` (3 strany, lokálna DB): Flex 503, na standard tieri 9 ponúk v poriadku; ručný lov jedného obchodu `hunt:once` pre Coolify |
 | 2026-12-07 | – | tiket 11: leták sa označí ako ulovený len pri ≥ 80 % úspešných strán, inak `ErrorNotifier`; opakovaný lov preskočí strany s ponukami (všetky obchody) |
+| 2026-12-07 | – | tiket 10: CLAUDE.md (dva zdroje dát, prepočet PLN, prah 80 %), GLOSSARY.md (zdroj letáku, lokálna cena, prepočet, `BIEDRONKA_PL`), server/README.md (`hunt:once` pri nedokončenom letáku) |
 
 ## Tikety
 

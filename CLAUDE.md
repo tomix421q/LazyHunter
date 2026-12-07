@@ -5,7 +5,9 @@ Verejná bezplatná webka (`lazyhunter.eu`, UI len po slovensky), ktorá zbiera 
 ## Ako to funguje
 
 - **Server** (`server/`: Bun, Hono + `@hono/zod-openapi`, Prisma, Postgres):
-  - Nočný lov o 03:00 (`src/jobs/workers/index.ts`): Cheerio stiahne strany letáku z `<obchod>.akcneletaky.sk` → Gemini (Flex tier) z obrázka strany vyčíta produkty → Zod validácia → zápis `ProductPrice` → `sharp` vyreže fotku produktu do `public/uploads`.
+  - Nočný lov o 03:00 (`src/jobs/workers/index.ts`): zdroj letáku (`leafletSources`, Cheerio) vráti aktuálne letáky obchodu → Gemini (Flex tier) z obrázka strany vyčíta produkty → Zod validácia → zápis `ProductPrice` → `sharp` vyreže fotku produktu do `public/uploads`.
+  - Ceny letáku v inej mene (PLN) lov prepočíta na EUR kurzom ECB (`services/exchangeRate.ts`); pôvodná suma ostáva v `localPrice`.
+  - Leták sa zapíše ako ulovený (`LeafletsDate`) až pri ≥ 80 % úspešných strán, inak ho ďalší lov skúsi znova a strany s ponukami preskočí.
   - Cleanup o 00:15 maže expirované ponuky aj s fotkami. Histórie cien niet a je to zámer: app ukazuje len aktuálne akcie.
   - Zlyhania lovu sa zapisujú do `ErrorNotifier`; zatiaľ sa čítajú ručne cez `prisma studio`.
 - **Klient** (`client/`: SvelteKit, Svelte 5, Tailwind, shadcn-svelte):
@@ -17,7 +19,7 @@ Verejná bezplatná webka (`lazyhunter.eu`, UI len po slovensky), ktorá zbiera 
   - `server` (base dir `/server`): `https://api.lazyhunter.eu`.
   - Cookie je na `.lazyhunter.eu`, aby ju zdieľal klient aj API. Cache rieši len prehliadač (`Cache-Control` 1 h + SWR).
 - **MCP konektor pre Claude:** `POST https://api.lazyhunter.eu/mcp`, len na čítanie a bez prihlásenia (`server/src/mcp/`). Vyhľadávanie podľa názvu je spoločné pre web aj MCP (`server/src/utils/search.ts`): každé slovo musí byť začiatkom slova v názve, ak nič nenájde, hľadá časť slova. Detaily a rozhodnutia sú v `.scratch/mcp-konektor/spec.md`.
-- **Jediný zdroj dát je `akcneletaky.sk`** (vedome prijaté riziko).
+- **Zdroje dát sú dva** (vedome prijaté riziko): `akcneletaky.sk` pre slovenské obchody a `gazetkipromocyjne.net` pre `BIEDRONKA_PL` (poľská Biedronka, ceny v PLN). Rozhodnutia k Biedronke PL sú v `.scratch/biedronka-pl/spec.md`.
 
 ## História a rozhodnutia
 
@@ -45,8 +47,8 @@ Verejná bezplatná webka (`lazyhunter.eu`, UI len po slovensky), ktorá zbiera 
 ## Lov, AI a scraping
 
 - Lov (`runHuntJob`) a worker spúšťaj len po súhlase: každá strana letáku je platené volanie Gemini a lov zapisuje do DB.
-- Tempo scrapingu (`concurrency: 2`, pauza 2 s po strane) je zámerne šetrné voči `akcneletaky.sk`; meň ho len po dohode.
-- **Nový obchod:** hodnota do enumu `SHOPNAME` + záznam v `leafletSources` (`server/src/services/leafletSources/index.ts`), pre akcneletaky stačí `akcneletakySource('<obchod>')`. Iný web = nová implementácia `LeafletSource` (obchod → zoznam letákov). Prompt je spoločný a klient berie obchody z `/api/availablestores`; špecifiká obchodu (napr. Lidl Plus pri `cardRequired`) patria do `STORE_NOTES` v `server/src/services/aiExtraction.ts`.
+- Tempo scrapingu (`concurrency: 2`, pauza 2 s po strane) je zámerne šetrné voči zdrojom letákov; meň ho len po dohode.
+- **Nový obchod:** hodnota do enumu `SHOPNAME` + záznam v `leafletSources` (`server/src/services/leafletSources/index.ts`), pre akcneletaky stačí `akcneletakySource('<obchod>')`. Iný web = nová implementácia `LeafletSource` (obchod → zoznam letákov); leták v inej mene než EUR nastaví `currency` zdroja (mena v `LOCAL_CURRENCIES`). Prompt je spoločný a klient berie obchody z `/api/availablestores`; špecifiká obchodu (napr. Lidl Plus pri `cardRequired`) patria do `STORE_NOTES` v `server/src/services/aiExtraction.ts`.
 - **Prompt a odpoveď AI** (`aiExtraction.ts`): Zod `AiRawProductSchema` ide do Gemini ako `responseJsonSchema` a zároveň validuje odpoveď. Model zaradí každý produkt do `offerType`; ukladajú sa len `DISCOUNT` a `PROMO` (reklamy, ilustrácie a bežné ceny nie). Pevné hodnoty (obchod, leták, strana, dátumy) dopĺňa server.
 - **Kategórie:** enum `Category` je jediný zoznam. Prompt sa prispôsobí sám; v klientovi (`Categories.svelte`) doplň slovenský popis.
 
