@@ -6,7 +6,8 @@ import { cors } from 'hono/cors'
 import leafletsProducts_Route from './routes/productRoutes.ts'
 import { list_Route } from './routes/listsRoutes.ts'
 import { serveStatic } from 'hono/bun'
-import leafletsService_Route from './routes/leafletRoutes'
+// Manual test trigger for a paid hunt, unauthenticated: keep it unmounted
+// import leafletsService_Route from './routes/leafletRoutes'
 import { auth } from './utils/auth.ts'
 import { mcpHandler, mcpMethodNotAllowed, mcpRateLimit } from './mcp/mcpServer.ts'
 
@@ -56,9 +57,8 @@ const routes = api
   //   return c.text('Hello from LazyHunter API.')
   // })
   .route('/api', leafletsProducts_Route)
-  .route('/api', leafletsService_Route)
+  // .route('/api', leafletsService_Route)
   .route('/api/list', list_Route)
-  .route('/api', leafletsService_Route)
 app.route('/', api)
 app.get('/scalar', Scalar({ url: '/doc' }))
 
