@@ -15,6 +15,7 @@ Slováci pri poľských hraniciach (autor aj známi) chodia nakupovať do poľsk
   - Hlavný leták je aj v archíve (`.gp-archive-list`), preto sa berie len `.gp-current-list`. ID má premenlivý prefix (`4__`, `0__`, `115976__`), preto ho treba parsovať, nie skladať.
   - Dátumy sú v `.gp-timeline__start` / `.gp-timeline__end` a typ letáku je v `aria-label` tlačidla („Przeglądaj gazetkę Biedronka, 07/12/2026 – 13/12/2026, …, Codziennie niskie ceny od poniedziałku“).
 - **Ktoré letáky:** len hlavné potravinové „Codziennie niskie ceny od poniedziałku“ a „… od czwartku“ (zoznam povolených názvov). Strop je 120 strán na leták (hlavný leták má ~90 strán).
+- **Ručný lov po deployi:** v termináli kontajnera `server` v Coolify `bun run hunt:once BIEDRONKA_PL` (len jeden obchod, Flex, už ulovené letáky preskočí). Lokálne na pár stranách `bun run hunt:trial BIEDRONKA_PL 3 [--standard]`.
 - **Viac letákov naraz:** zdroj vráti všetky aktuálne povolené letáky a lov spracuje každý, ktorý ešte nemáme. Spracovaný leták sa páruje podľa obchodu a dátumov ako doteraz (`LeafletsDate` bez zmeny schémy).
 - **Zdroj letáku ako rozhranie:** obchod → zoznam letákov (`leafletId`, `validFrom`, `validUntil`, URL obrázkov strán). Existujúce akcneletaky aj gazetkipromocyjne sú dve implementácie, aby `switch` v `runHuntJob` nerástol.
 - **Mena a prepočet:**
@@ -47,6 +48,7 @@ Slováci pri poľských hraniciach (autor aj známi) chodia nakupovať do poľsk
 - **Párovanie letákov podľa dátumov (ako pri Lidli):** pondelkový a štvrtkový leták majú rôzne dátumy. Prechod cez všetky aktuálne letáky poistí, že sa pri zlyhaní jednej noci leták nepreskočí.
 - **Tempo scrapingu ostáva:** `concurrency: 2`, pauza 2 s po strane.
 - **Bez filtra krajiny a bez poľského UI:** stačí filter obchodov a odznak PL.
+- **Ručný lov cez príkaz v Coolify, nie admin stránku:** nepribudne verejný endpoint, ktorý spúšťa platené volania. Admin stránka (spolu s prehľadom `ErrorNotifier`) ostáva v pláne.
 
 ## Mimo rozsahu
 
@@ -63,6 +65,7 @@ Slováci pri poľských hraniciach (autor aj známi) chodia nakupovať do poľsk
 | 2026-12-07 | – | tiket 03: zdroj `gazetkiSource` (povolené letáky, strop 120 strán, `warnings` zo zdroja do `ErrorNotifier`), testy na uloženom HTML; v love zatiaľ nezapojený (zapojí tiket 05) |
 | 2026-12-07 | – | tiket 04: služba kurzu ECB (`getExchangeRate`, `convertToEur`) s fallbackom na posledný kurz z DB, testy na uloženom XML; `ErrorNotifier` zapíše lov v tikete 05 |
 | 2026-12-07 | – | tiket 05: zdroj Biedronky PL zapojený do lovu, `translatedName` a poznámka obchodu v prompte, prepočet PLN → EUR v `toAiProduct`, kurz raz na lov (bez kurzu sa lov preskočí); ostrý lov ešte neprebehol |
+| 2026-12-07 | – | skúšobný lov `hunt:trial` (3 strany, lokálna DB): Flex 503, na standard tieri 9 ponúk v poriadku; ručný lov jedného obchodu `hunt:once` pre Coolify |
 
 ## Tikety
 
