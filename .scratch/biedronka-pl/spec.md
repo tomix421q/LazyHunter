@@ -1,6 +1,6 @@
 # Biedronka PL (poľská Biedronka)
 
-Status: implementácia prebieha (tikety 01–05 hotové v kóde, ostrý lov Biedronky PL ešte neprebehol)
+Status: tikety 01–11 hotové v kóde; ostáva deploy a prvý ostrý lov Biedronky PL (`hunt:once BIEDRONKA_PL`), pri ňom overiť stabilitu `leafletId` (tiket 11)
 
 ## Cieľ
 
