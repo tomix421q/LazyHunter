@@ -1,7 +1,13 @@
 # Lov Biedronky PL: prompt, preklad, prepočet
 
-Status: ready-for-agent
+Status: hotové v kóde (2026-12-07), ostrý lov ešte neprebehol
 Blocked by: 01, 03, 04
+
+Implementácia:
+- Mena je na zdroji letáku: `LeafletSource.currency` (`gazetkiSource` = `'PLN'`, akcneletaky bez meny = EUR). Lov vezme kurz raz pred letákmi a pošle ho ako `LeafletPageContext.exchangeRate` až do `toAiProduct`.
+- `toAiProduct` po kontrole párov cien a výpočte zľavy (všetko v PLN) prepočíta `price` / `originalPrice` na EUR a PLN nechá v `localPrice` / `localOriginalPrice`. Ak sa pôvodná cena po prepočte rovná akciovej, zahodí sa; položka s cenou 0 € po zaokrúhlení sa neuloží.
+- `moreInfo` je po slovensky, sumy v ňom a v `unitPrice` sú v zł.
+- `searchName` je zatiaľ len z poľského názvu (tiket 06).
 
 - Prompt (spoločný, špecifiká obchodu v ňom ako pri Lidl Plus): pre `BIEDRONKA_PL`
   - `productName` nechať po poľsky, nové pole `translatedName` = slovenský preklad,

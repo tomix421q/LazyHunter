@@ -1,5 +1,6 @@
 import { SHOPNAME } from '../../prisma/generated/prisma/enums'
 import type { AiProduct } from '../schemas/huntJobSchema'
+import type { LeafletPageContext } from '../services/aiExtraction'
 
 export type ApiResponse<T = null> =
   | {
@@ -18,14 +19,7 @@ export type DateContext = {
   validUntil: Date | null
 }
 
-export type AiVisionInput = {
-  imageBuffer: Buffer
-  storeName: SHOPNAME
-  leafletId: string
-  validFrom: Date
-  validUntil: Date
-  page: number
-}
+export type AiVisionInput = LeafletPageContext & { imageBuffer: Buffer }
 
 export type AiVisionResult = {
   products: AiProduct[]

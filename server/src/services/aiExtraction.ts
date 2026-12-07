@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { Category, SHOPNAME } from '../../prisma/generated/prisma/enums'
 import type { AiProduct } from '../schemas/huntJobSchema'
 import { normalizeTextSearch } from '../utils/normalize'
+import { convertToEur, type LeafletCurrency } from './exchangeRate'
 
 /** Offer kinds the model classifies every item into; only real deals are saved. */
 export const OFFER_TYPES = ['DISCOUNT', 'PROMO', 'REGULAR', 'AD_OR_ILLUSTRATION'] as const
@@ -14,6 +15,7 @@ const SAVED_OFFER_TYPES: ReadonlySet<OfferType> = new Set(['DISCOUNT', 'PROMO'])
  */
 export const AiRawProductSchema = z.object({
   productName: z.string().describe('Názov z letáku vrátane značky, bez hmotnosti a objemu'),
+  translatedName: z.string().nullable().describe('Slovenský preklad productName, len ak leták nie je po slovensky; inak null'),
   offerType: z.enum(OFFER_TYPES),
   price: z.number().describe('Cena za kus alebo balenie v akcii, v mene letáku'),
   originalPrice: z.number().nullable().describe('Preškrtnutá cena alebo "bežná cena", nikdy cena bez karty; inak null'),
@@ -45,7 +47,11 @@ export const STORE_NOTES: Record<SHOPNAME, string | null> = {
     'Posledná strana letáku býva reklama na WhatsApp skupinu alebo aplikáciu s ukážkami produktov na obrázku mobilu a letáku. Všetky tieto produkty sú AD_OR_ILLUSTRATION.',
   [SHOPNAME.COOP]: null,
   [SHOPNAME.BIEDRONKA]: null,
-  [SHOPNAME.BIEDRONKA_PL]: null,
+  [SHOPNAME.BIEDRONKA_PL]: `Leták je poľský a ceny sú v PLN (zł); price a originalPrice vráť v PLN tak, ako sú v letáku.
+productName nechaj po poľsky presne ako v letáku (podľa neho sa produkt hľadá v obchode), translatedName je jeho slovenský preklad (napr. "Masło Ekstra" → "Maslo extra").
+Ceny "z kartą Moja Biedronka" a ceny v aplikácii Moja Biedronka majú cardRequired = true.
+Podmienky ako "przy zakupie 2 szt.", "2+1 gratis" alebo "drugi -50%" zapíš do moreInfo po slovensky ("Pri kúpe 2 ks", "2+1 zdarma", "Druhý o 50 % lacnejší"); aj ostatné texty v moreInfo píš po slovensky.
+Sumy v moreInfo a unitPrice píš v zł, nikdy v € (napr. "Bez karty 7,99 zł", "19,98 zł/kg").`,
 }
 
 export function buildShopPrompt({
@@ -75,6 +81,7 @@ Nevracaj vôbec: plošné zľavy bez konkrétneho produktu a ceny (napr. "-25 % 
 
 Polia:
 - productName: názov ako v letáku vrátane značky (napr. "Rajo Maslo"), bez hmotnosti a objemu, tie patria do unit.
+- translatedName: slovenský preklad productName, len ak leták nie je po slovensky; inak null.
 - Jeden produkt = jedna položka, aj keď má viac cien (bez karty, s kartou, s kupónom v aplikácii). Nevracaj ten istý produkt dvakrát.
 - price: najnižšia cena, ktorú zákazník zaplatí za 1 kus alebo balenie v akcii, ako číslo (1.29).
   - Ak je najnižšia cena podmienená vernostnou kartou, aplikáciou alebo kupónom v aplikácii: cardRequired = true a ostatné ceny stručne do moreInfo (napr. "Bez karty 1,89 €").
@@ -96,6 +103,8 @@ export type LeafletPageContext = {
   page: number
   validFrom: Date
   validUntil: Date
+  /** Set when the leaflet is not in EUR: AI prices are in `currency` and get converted */
+  exchangeRate?: LeafletCurrency
 }
 
 const parseIsoDay = (value: string | null): Date | undefined => {
@@ -139,14 +148,27 @@ export function toAiProduct(raw: AiRawProduct, ctx: LeafletPageContext): AiProdu
   const box = raw.box_2d
   const box_2d = box && box.length === 4 && box.every((n) => Number.isFinite(n) && n >= 0 && n <= 1000) ? box : null
 
+  // Prices are stored in EUR so sorting, lists and MCP work unchanged; the leaflet's own prices stay alongside
+  const localRate = ctx.exchangeRate
+  const toEur = (value: number) => (localRate ? convertToEur(value, localRate.rate) : value)
+  const eurPrice = toEur(price)
+  if (eurPrice <= 0) return null
+  const eurOriginal = originalPrice ? toEur(originalPrice) : null
+
   return {
     storeName: ctx.storeName,
     leafletId: ctx.leafletId,
     page: ctx.page,
     productName,
+    translatedName: raw.translatedName?.trim() || null,
     searchName: normalizeTextSearch(productName),
-    price,
-    originalPrice,
+    price: eurPrice,
+    // Cheap items can round to the same EUR price; a "discount" of 0 € would be misleading
+    originalPrice: eurOriginal && eurOriginal > eurPrice ? eurOriginal : null,
+    localPrice: localRate ? price : null,
+    localOriginalPrice: localRate ? originalPrice : null,
+    localCurrency: localRate?.currency ?? null,
+    exchangeRate: localRate?.rate ?? null,
     discountPercentage,
     isAction: true,
     category: raw.category,
@@ -168,7 +190,7 @@ const GARBLED_TEXT = /\p{L}%|�/u
 
 /** True when a product's texts look like corrupted model output; the page should be retried. */
 export function hasGarbledText(product: AiProduct): boolean {
-  return [product.productName, product.unit, product.amount, product.unitPrice, product.moreInfo].some(
+  return [product.productName, product.translatedName, product.unit, product.amount, product.unitPrice, product.moreInfo].some(
     (text) => !!text && GARBLED_TEXT.test(text),
   )
 }

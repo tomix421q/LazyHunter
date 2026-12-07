@@ -1,3 +1,5 @@
+import type { LocalCurrency } from '../exchangeRate'
+
 export type Leaflet = {
   leafletId: string
   validFrom: Date
@@ -13,4 +15,6 @@ export type LeafletSourceResult =
 /** Where a shop's current leaflets come from. */
 export type LeafletSource = {
   fetchLeaflets: () => Promise<LeafletSourceResult>
+  /** Currency of the leaflet prices; omitted means EUR. The hunt converts other currencies to EUR. */
+  currency?: LocalCurrency
 }

@@ -2,6 +2,7 @@ import pMap from 'p-map'
 import { SHOPNAME } from '../../prisma/generated/prisma/enums'
 import { prisma } from '../db/db'
 import { aiService } from '../services/aiService'
+import { getExchangeRate, type LeafletCurrency } from '../services/exchangeRate'
 import { imageService } from '../services/imageService'
 import { leafletSources, type Leaflet } from '../services/leafletSources'
 import { AiProductSchema, type AiProduct } from '../schemas/huntJobSchema'
@@ -45,9 +46,31 @@ export async function runHuntJob(shopName: SHOPNAME) {
     console.warn(`⚠️ [${shopName}] ${warning}`)
   }
 
+  // Leaflets not in EUR: one rate for the whole hunt, before any paid Gemini call
+  let exchangeRate: LeafletCurrency | undefined
+  if (source.currency) {
+    const rateResult = await getExchangeRate(source.currency)
+    const problem = rateResult.ok ? rateResult.warning : rateResult.error
+    if (problem) {
+      await prisma.errorNotifier.create({
+        data: {
+          shopName: shopName,
+          errorType: 'OTHER',
+          message: rateResult.ok
+            ? `⚠️ Kurz EUR/${source.currency} pre ${shopName}: pouzity posledny kurz z DB`
+            : `❌ Kurz EUR/${source.currency} pre ${shopName} nie je dostupny, lov preskakujem`,
+          moreInfo: problem,
+        },
+      })
+      console.warn(`💱 [${shopName}] ${problem}`)
+    }
+    if (!rateResult.ok) return
+    exchangeRate = { currency: source.currency, rate: rateResult.exchangeRate.rate }
+  }
+
   const hunted: LeafletHuntResult[] = []
   for (const leaflet of sourceResult.leaflets) {
-    const result = await huntLeaflet(shopName, leaflet)
+    const result = await huntLeaflet(shopName, leaflet, exchangeRate)
     if (result) hunted.push(result)
   }
   if (hunted.length === 0) return
@@ -61,7 +84,11 @@ export async function runHuntJob(shopName: SHOPNAME) {
 }
 
 /** Hunts one leaflet unless it was already hunted (matched by shop + dates). */
-async function huntLeaflet(shopName: SHOPNAME, leaflet: Leaflet): Promise<LeafletHuntResult | undefined> {
+async function huntLeaflet(
+  shopName: SHOPNAME,
+  leaflet: Leaflet,
+  exchangeRate: LeafletCurrency | undefined,
+): Promise<LeafletHuntResult | undefined> {
   let savedPages = 0
   let savedProducts = 0
 
@@ -124,6 +151,7 @@ async function huntLeaflet(shopName: SHOPNAME, leaflet: Leaflet): Promise<Leafle
           validFrom: leaflet.validFrom,
           validUntil: leaflet.validUntil,
           page: pageNumber,
+          exchangeRate,
         })
         if (success) {
           productsResult = products

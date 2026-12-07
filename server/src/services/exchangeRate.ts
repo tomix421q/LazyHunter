@@ -5,7 +5,11 @@ const ECB_DAILY_URL = 'https://www.ecb.europa.eu/stats/eurofxref/eurofxref-daily
 const ECB_TIMEOUT_MS = 15_000
 
 /** Currencies of foreign shops; stored in `ProductPrice.localCurrency`. */
-export type LocalCurrency = 'PLN'
+export const LOCAL_CURRENCIES = ['PLN'] as const
+export type LocalCurrency = (typeof LOCAL_CURRENCIES)[number]
+
+/** A leaflet priced in a foreign currency and the rate (units for 1 EUR) the hunt converts it with. */
+export type LeafletCurrency = { currency: LocalCurrency; rate: number }
 
 /**
  * `rate`: units of the foreign currency for 1 EUR.

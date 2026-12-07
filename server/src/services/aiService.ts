@@ -19,6 +19,7 @@ export const aiService = {
     validUntil,
     page,
     leafletId,
+    exchangeRate,
   }: AiVisionInput): Promise<AiVisionResult> => {
     try {
       const base64Image = imageBuffer.toString('base64')
@@ -57,6 +58,7 @@ export const aiService = {
         page,
         validFrom,
         validUntil,
+        exchangeRate,
       })
       if (garbled > 0) {
         // Corrupted diacritics would break search; fail the page so the hunt retries it

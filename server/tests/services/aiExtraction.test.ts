@@ -19,6 +19,7 @@ const ctx: LeafletPageContext = {
 
 const raw = (overrides: Partial<AiRawProduct> = {}): AiRawProduct => ({
   productName: ' Kit Kat Chunky ',
+  translatedName: null,
   offerType: 'DISCOUNT',
   price: 0.69,
   originalPrice: 0.97,
@@ -98,6 +99,55 @@ describe('toAiProduct', () => {
     expect(broken?.validUntil).toEqual(ctx.validUntil)
   })
 
+  test('keeps the Slovak translation of a foreign name, trimmed', () => {
+    expect(toAiProduct(raw({ productName: 'Masło Ekstra', translatedName: ' Maslo extra ' }), ctx)).toMatchObject({
+      productName: 'Masło Ekstra',
+      translatedName: 'Maslo extra',
+    })
+    expect(toAiProduct(raw({ translatedName: '  ' }), ctx)?.translatedName).toBeNull()
+    expect(toAiProduct(raw(), ctx)?.translatedName).toBeNull()
+  })
+
+  test('converts leaflet prices to EUR and keeps the originals when the leaflet is in another currency', () => {
+    const plnCtx: LeafletPageContext = { ...ctx, exchangeRate: { currency: 'PLN', rate: 4.43 } }
+    const product = toAiProduct(raw({ price: 9.99, originalPrice: 14.99, discountPercentage: null }), plnCtx)
+
+    expect(product).toMatchObject({
+      price: 2.26,
+      originalPrice: 3.38,
+      localPrice: 9.99,
+      localOriginalPrice: 14.99,
+      localCurrency: 'PLN',
+      exchangeRate: 4.43,
+      discountPercentage: '-33%',
+    })
+    expect(toAiProduct(raw({ price: 9.99, originalPrice: null }), plnCtx)).toMatchObject({
+      price: 2.26,
+      originalPrice: null,
+      localOriginalPrice: null,
+    })
+  })
+
+  test('drops the original price when it rounds to the same EUR price', () => {
+    const plnCtx: LeafletPageContext = { ...ctx, exchangeRate: { currency: 'PLN', rate: 4.43 } }
+    expect(toAiProduct(raw({ price: 1.0, originalPrice: 1.02, discountPercentage: null }), plnCtx)).toMatchObject({
+      price: 0.23,
+      originalPrice: null,
+      localOriginalPrice: 1.02,
+    })
+    expect(toAiProduct(raw({ price: 0.01, originalPrice: null }), plnCtx)).toBeNull()
+  })
+
+  test('leaves EUR leaflets without local prices', () => {
+    expect(toAiProduct(raw(), ctx)).toMatchObject({
+      price: 0.69,
+      localPrice: null,
+      localOriginalPrice: null,
+      localCurrency: null,
+      exchangeRate: null,
+    })
+  })
+
   test('drops an out-of-range crop box', () => {
     expect(toAiProduct(raw({ box_2d: [0, 0, 1200, 500] }), ctx)?.box_2d).toBeNull()
     expect(toAiProduct(raw({ box_2d: [1, 2, 3] }), ctx)?.box_2d).toBeNull()
@@ -125,8 +175,9 @@ describe('parseAiResponse', () => {
       raw({ productName: 'Pampers premium care detsk% plienky' }),
       raw({ productName: 'Family maslo 82 %', moreInfo: '37,5% alkoholu' }),
       raw({ productName: 'Tesco cukor', moreInfo: 'S kup�nom' }),
+      raw({ productName: 'Masło Ekstra', translatedName: 'Maslo extra tu%né' }),
     ])
-    expect(parseAiResponse(text, ctx).garbled).toBe(2)
+    expect(parseAiResponse(text, ctx).garbled).toBe(3)
   })
 
   test('throws when the response is not an array', () => {

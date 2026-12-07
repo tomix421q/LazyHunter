@@ -1,6 +1,6 @@
 # Biedronka PL (poľská Biedronka)
 
-Status: implementácia prebieha (tikety 01–04 hotové v kóde)
+Status: implementácia prebieha (tikety 01–05 hotové v kóde, ostrý lov Biedronky PL ešte neprebehol)
 
 ## Cieľ
 
@@ -26,7 +26,8 @@ Slováci pri poľských hraniciach (autor aj známi) chodia nakupovať do poľsk
 - **Prompt (špecifiká Biedronky PL):**
   - `productName` ostane po poľsky a `translatedName` je slovenský preklad z toho istého volania.
   - Ceny „z kartą Moja Biedronka“ a ceny v aplikácii nastavia `cardRequired = true` (ako Lidl Plus).
-  - Podmienky „przy zakupie 2 szt.“, „2+1 gratis“ a „drugi -50%“ pôjdu do `moreInfo`; `price` je cena za kus pri splnení podmienky.
+  - Podmienky „przy zakupie 2 szt.“, „2+1 gratis“ a „drugi -50%“ pôjdu do `moreInfo` po slovensky („Pri kúpe 2 ks“); `price` je cena za kus pri splnení podmienky. Sumy v `moreInfo` a `unitPrice` ostávajú v zł.
+- **Mena letáku** je vlastnosť zdroja (`LeafletSource.currency`), nie obchodu: gazetkipromocyjne.net je poľský web, akcneletaky.sk je v EUR.
 - **Hľadanie:** `searchName` obsahuje poľský aj slovenský názov, takže „maslo“ nájde „Masło“ (web aj MCP).
 - **Web:**
   - Cena sa zobrazí ako `≈ 2,35 €` s tooltipom „9,99 zł · kurz 4,449 (4. 12.)“, na mobile po ťuknutí.
@@ -61,6 +62,7 @@ Slováci pri poľských hraniciach (autor aj známi) chodia nakupovať do poľsk
 | 2026-12-07 | – | tiket 02: `LeafletSource` + `leafletSources` namiesto `switch`, lov prejde všetky letáky zdroja; testy na uloženom HTML; vypnutá neautentifikovaná `POST /api/trigger-hunt` |
 | 2026-12-07 | – | tiket 03: zdroj `gazetkiSource` (povolené letáky, strop 120 strán, `warnings` zo zdroja do `ErrorNotifier`), testy na uloženom HTML; v love zatiaľ nezapojený (zapojí tiket 05) |
 | 2026-12-07 | – | tiket 04: služba kurzu ECB (`getExchangeRate`, `convertToEur`) s fallbackom na posledný kurz z DB, testy na uloženom XML; `ErrorNotifier` zapíše lov v tikete 05 |
+| 2026-12-07 | – | tiket 05: zdroj Biedronky PL zapojený do lovu, `translatedName` a poznámka obchodu v prompte, prepočet PLN → EUR v `toAiProduct`, kurz raz na lov (bez kurzu sa lov preskočí); ostrý lov ešte neprebehol |
 
 ## Tikety
 

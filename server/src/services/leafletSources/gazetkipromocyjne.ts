@@ -93,6 +93,8 @@ export function gazetkiSource(shopSlug: string, allowedTitles: string[]): Leafle
   const pageUrl = `${SITE_URL}/${shopSlug}/`
 
   return {
+    // Polish site: every leaflet is priced in złoty
+    currency: 'PLN',
     fetchLeaflets: async () => {
       try {
         const response = await fetch(pageUrl)
