@@ -1,6 +1,6 @@
 # Ikony kategórií
 
-Status: hotové v kóde na vetve `category-icons`; ostáva rozhodnúť, či kreslený vzhľad (`SKETCH`) ostane
+Status: hotové na vetve `category-icons` (čaká na merge a deploy)
 
 ## Cieľ
 
@@ -30,7 +30,7 @@ Návrhy (štýly, celá sada, rozloženia): [plátno](https://claude.ai/artifact
 
 - **Rozloženie B (skupiny → kategórie) na počítači, spodný panel na mobile:** 42 dlaždíc v jednom páse je dlhé posúvanie; 8 skupín + max. 10 kategórií sa zmestí bez posúvania. Na mobile je v spodnom paneli miesto na všetko naraz.
 - **Farba podľa skupiny, nie kategórie:** farba nesie význam a stačí 7 tokenov.
-- **Kreslený štýl C na skúšku:** používateľ ho chce vidieť naživo; preto prepínač `SKETCH` a na malých ikonách čistá čiara (filter pri 16–20 px rozmaže čiaru).
+- **Kreslený štýl C:** najprv na skúšku, po pohľade naživo (počítač aj mobil) ostáva. Prepínač `SKETCH` zostal pre prípad návratu k čistej čiare; na malých ikonách je čistá čiara (filter pri 16–20 px rozmaže čiaru).
 - **Bez počtov a bez nového endpointu (zatiaľ):** všetkých 42 kategórií je vždy vidno; prázdny výsledok rieši prázdny stav.
 - **Filter hneď po ťuknutí na počítači, na mobile až tlačidlom:** v páse je „Hľadať“ krok navyše; v paneli sa vyberá viac naraz a panel zakrýva ponuky.
 - **Názvy v klientovi:** server a MCP ostávajú pri enume; slovenský popis je vec UI.
@@ -48,3 +48,4 @@ Návrhy (štýly, celá sada, rozloženia): [plátno](https://claude.ai/artifact
 | 2026-12-07 | – | návrhy na plátne, grilling, spec |
 | 2026-12-07 | b43b742 | filter v dvoch pásoch (počítač) a spodný panel (mobil), 42 + 8 ikon, pastelové tokeny skupín, štítky výberu, prázdny stav, ikona a názov na karte a v zozname; nový filter začína od 1. strany výsledkov |
 | 2026-12-07 | – | review: otvorená skupina sa riadi URL aj pri zmene zvonka (späť, „Zrušiť filter“); kreslené ikony aj v dolnom páse; pri hľadaní všeobecný text prázdneho stavu; spoločný `categoryFilterHref`; zmazaný nepoužitý `globalStatesStore` |
+| 2026-12-07 | 71b3a63 | väčšie ikony (skupiny 64 px, kategórie 56 px, karta 26 px), tmavšia a hrubšia čiara, pásy vycentrované; kreslený vzhľad ostáva |
