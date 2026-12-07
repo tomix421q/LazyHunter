@@ -14,6 +14,7 @@ export const normalizeTextSearch = (text: string): string => {
     .normalize('NFD') // Rozloží znaky (napr. á -> a + ´)
     .replace(/[\u0300-\u036f]/g, '') // Odstráni diakritické znamienka
     .toLowerCase() // Všetko na malé písmená
+    .replace(/ł/g, 'l') // Polish ł is a separate letter, NFD does not decompose it
     .trim() // Odstráni medzery na začiatku a konci
     .replace(/\s+/g, ' ')
 }

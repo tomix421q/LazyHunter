@@ -3,7 +3,7 @@ import { GoogleGenAI, ServiceTier } from '@google/genai'
 import { prisma } from '../db/db'
 import { type AiVisionInput, type AiVisionResult } from '../types/types'
 import { SHOPNAME } from '../../prisma/generated/prisma/enums'
-import { normalizeTextSearch } from '../utils/normalize'
+import { buildSearchName } from '../utils/search'
 import type { AiProduct } from '../schemas/huntJobSchema'
 import { aiResponseJsonSchema, buildShopPrompt, parseAiResponse } from './aiExtraction'
 
@@ -93,7 +93,7 @@ export const aiService = {
     try {
       const dataToSave = products.map((p) => ({
         ...p,
-        searchName: normalizeTextSearch(p.productName),
+        searchName: buildSearchName(p.productName, p.translatedName),
         box_2d: p.box_2d || undefined,
       }))
 

@@ -108,6 +108,12 @@ describe('toAiProduct', () => {
     expect(toAiProduct(raw(), ctx)?.translatedName).toBeNull()
   })
 
+  test('makes a foreign name searchable by its Slovak translation too', () => {
+    expect(toAiProduct(raw({ productName: 'Ser Gouda', translatedName: 'Syr Gouda' }), ctx)?.searchName).toBe(
+      'ser gouda syr gouda',
+    )
+  })
+
   test('converts leaflet prices to EUR and keeps the originals when the leaflet is in another currency', () => {
     const plnCtx: LeafletPageContext = { ...ctx, exchangeRate: { currency: 'PLN', rate: 4.43 } }
     const product = toAiProduct(raw({ price: 9.99, originalPrice: 14.99, discountPercentage: null }), plnCtx)

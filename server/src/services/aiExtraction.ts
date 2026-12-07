@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { Category, SHOPNAME } from '../../prisma/generated/prisma/enums'
 import type { AiProduct } from '../schemas/huntJobSchema'
-import { normalizeTextSearch } from '../utils/normalize'
+import { buildSearchName } from '../utils/search'
 import { convertToEur, type LeafletCurrency } from './exchangeRate'
 
 /** Offer kinds the model classifies every item into; only real deals are saved. */
@@ -155,13 +155,15 @@ export function toAiProduct(raw: AiRawProduct, ctx: LeafletPageContext): AiProdu
   if (eurPrice <= 0) return null
   const eurOriginal = originalPrice ? toEur(originalPrice) : null
 
+  const translatedName = raw.translatedName?.trim() || null
+
   return {
     storeName: ctx.storeName,
     leafletId: ctx.leafletId,
     page: ctx.page,
     productName,
-    translatedName: raw.translatedName?.trim() || null,
-    searchName: normalizeTextSearch(productName),
+    translatedName,
+    searchName: buildSearchName(productName, translatedName),
     price: eurPrice,
     // Cheap items can round to the same EUR price; a "discount" of 0 € would be misleading
     originalPrice: eurOriginal && eurOriginal > eurPrice ? eurOriginal : null,

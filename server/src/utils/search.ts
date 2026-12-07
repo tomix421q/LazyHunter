@@ -16,6 +16,17 @@ const TOKEN_SPLIT = /[\s\-/(),.+"]+/
 
 const insensitive = 'insensitive' as const
 
+/**
+ * Value stored in `searchName`: the normalized name, followed by the normalized translation when it differs,
+ * so a Slovak query also finds a Polish name ("syr" → "Ser Gouda").
+ */
+export const buildSearchName = (name: string, translation: string | null | undefined): string => {
+  const normalizedName = normalizeTextSearch(name)
+  const normalizedTranslation = normalizeTextSearch(translation ?? '')
+  if (!normalizedTranslation || normalizedTranslation === normalizedName) return normalizedName
+  return `${normalizedName} ${normalizedTranslation}`
+}
+
 export const toSearchWords = (query: string): string[] => normalizeTextSearch(query).split(' ').filter(Boolean)
 
 /** One condition per word; combine them with AND. */
