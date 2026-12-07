@@ -5,7 +5,7 @@ import { z } from 'zod'
 import { prisma } from '../db/db'
 import { Category, SHOPNAME } from '../../prisma/generated/prisma/enums'
 import type { ProductPriceWhereInput } from '../../prisma/generated/prisma/models'
-import { buildWhere, dedupeOffers, discountOf, rankProducts, type ProductSort } from './productQuery'
+import { buildWhere, dedupeOffers, rankProducts, toDate, toMcpOffer, type ProductSort } from './productQuery'
 import { toSearchWords, type MatchMode } from '../utils/search'
 
 //
@@ -25,26 +25,14 @@ const categorySchema = z.enum(Category)
 // A real calendar date (rejects e.g. 2026-02-31), so Prisma never gets an Invalid Date
 const dateSchema = z.iso.date()
 
-const toDate = (d: Date) => d.toISOString().slice(0, 10)
-
 type ProductRow = Awaited<ReturnType<typeof prisma.productPrice.findMany>>[number]
 
-// Compact product shape: saves tokens, keeps everything needed to compare offers
-const formatProduct = (p: ProductRow) => ({
-  id: p.id,
-  name: p.productName,
-  store: p.storeName,
-  price: Number(p.price),
-  originalPrice: p.originalPrice != null ? Number(p.originalPrice) : null,
-  discountPct: discountOf(p),
-  cardRequired: p.cardRequired,
-  amount: [p.amount, p.unit].filter(Boolean).join(' ') || null,
-  unitPrice: p.unitPrice,
-  category: p.category,
-  validFrom: toDate(p.validFrom),
-  validUntil: toDate(p.validUntil),
-  note: p.moreInfo,
-})
+// Shared by search_products and get_deals
+const PRICE_NOTE =
+  'Ceny (price, originalPrice) sú v EUR. Pri BIEDRONKA_PL (poľská Biedronka) je price orientačný prepočet na EUR ' +
+  'kurzom ECB (exchangeRate); v obchode sa platí v PLN (localPrice, localOriginalPrice, localCurrency). ' +
+  'name je tam po poľsky ako v letáku, translatedName je slovenský preklad. ' +
+  'Polia local* a translatedName sú vo výstupe len pri takýchto ponukách.'
 
 const result = (payload: Record<string, unknown>) => ({
   content: [{ type: 'text' as const, text: JSON.stringify(payload) }],
@@ -66,7 +54,7 @@ const pageResult = (opts: { total: number; offset: number; pageSize: number; row
     nextOffset: opts.offset + opts.pageSize,
     hasMore: opts.offset + opts.pageSize < opts.total,
     ...opts.extra,
-    products: opts.rows.map(formatProduct),
+    products: opts.rows.map(toMcpOffer),
   })
 
 const loadCandidates = (where: ProductPriceWhereInput) =>
@@ -75,6 +63,7 @@ const loadCandidates = (where: ProductPriceWhereInput) =>
     select: {
       id: true,
       storeName: true,
+      productName: true,
       searchName: true,
       price: true,
       originalPrice: true,
@@ -144,12 +133,13 @@ export const createMcpServer = () => {
     {
       title: 'Hľadať produkty v zľave',
       description:
-        `Vyhľadá produkty v aktuálnych letákoch slovenských obchodov (${STORES.join(', ')}) podľa názvu. ` +
+        `Vyhľadá produkty v aktuálnych letákoch obchodov (${STORES.join(', ')}; slovenské a BIEDRONKA_PL v Poľsku) podľa názvu. ` +
         'Hľadanie ignoruje diakritiku a veľkosť písmen; každé slovo dotazu musí byť začiatkom slova v názve ' +
         '("rum" nájde "rum" aj "rumový", nie "krumple"). Ak tak nič nenájde, hľadá časť slova kdekoľvek ' +
         '(výstup má potom matchMode "substring"). Hľadaj základný tvar slova ("syr", nie "syrov"); ' +
         'na zúženie použi category (napr. TVRDY_ALKOHOL). Predvolené poradie je podľa relevancie, ' +
-        'rovnaké ponuky sú zlúčené. Vráti cenu, pôvodnú cenu, % zľavy, platnosť a či treba vernostnú kartu. Ceny sú v EUR.',
+        'rovnaké ponuky sú zlúčené. Vráti cenu, pôvodnú cenu, % zľavy, platnosť a či treba vernostnú kartu. ' +
+        PRICE_NOTE,
       inputSchema: {
         query: z.string().min(1).describe('Názov alebo časť názvu, napr. "rum", "maslo", "kava jacobs"'),
         store: storeSchema.optional(),
@@ -180,7 +170,8 @@ export const createMcpServer = () => {
       description:
         'Vráti aktuálne zľavy bez hľadania podľa názvu – podľa obchodu a/alebo kategórie. ' +
         'Vhodné na "čo je tento týždeň v akcii v Lidli" alebo "najväčšie zľavy na mäso". ' +
-        'Pri veľkom počte výsledkov stránkuj: ďalšia strana je offset = nextOffset, kým hasMore je true. Ceny sú v EUR.',
+        'Pri veľkom počte výsledkov stránkuj: ďalšia strana je offset = nextOffset, kým hasMore je true. ' +
+        PRICE_NOTE,
       inputSchema: {
         store: storeSchema.optional(),
         category: z.array(categorySchema).optional(),
@@ -208,6 +199,7 @@ export const createMcpServer = () => {
       title: 'Prehľad obchodov a kategórií',
       description:
         'Zoznam obchodov s počtom aktívnych produktov a platnosťou letákov, plus kategórie s počtami. ' +
+        'BIEDRONKA_PL je poľská Biedronka (platí sa v PLN), BIEDRONKA je slovenská. ' +
         'Zavolaj, keď potrebuješ vedieť, ktoré letáky sú k dispozícii alebo aké kategórie existujú.',
       inputSchema: {},
       annotations: { readOnlyHint: true, openWorldHint: false },

@@ -69,6 +69,8 @@ Slováci pri poľských hraniciach (autor aj známi) chodia nakupovať do poľsk
 | 2026-12-07 | – | skúšobný lov `hunt:trial` (3 strany, lokálna DB): Flex 503, na standard tieri 9 ponúk v poriadku; ručný lov jedného obchodu `hunt:once` pre Coolify |
 | 2026-12-07 | – | tiket 11: leták sa označí ako ulovený len pri ≥ 80 % úspešných strán, inak `ErrorNotifier`; opakovaný lov preskočí strany s ponukami (všetky obchody) |
 | 2026-12-07 | – | tiket 10: CLAUDE.md (dva zdroje dát, prepočet PLN, prah 80 %), GLOSSARY.md (zdroj letáku, lokálna cena, prepočet, `BIEDRONKA_PL`), server/README.md (`hunt:once` pri nedokončenom letáku) |
+| 2026-12-07 | – | tiket 06: `searchName` = poľský + slovenský názov (`buildSearchName`), `normalizeTextSearch` mení `ł → l`; už uložené ponuky sa neprepočítali |
+| 2026-12-07 | – | tiket 09: MCP ponuka má `localPrice`, `localOriginalPrice`, `localCurrency`, `exchangeRate`, `translatedName` (len vyplnené), popisy nástrojov o PLN; `dedupeOffers` podľa `productName` |
 
 ## Tikety
 

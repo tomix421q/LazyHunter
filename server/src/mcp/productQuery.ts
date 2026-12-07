@@ -1,5 +1,6 @@
 import type { SHOPNAME } from '../../prisma/generated/prisma/enums'
 import type { ProductPriceWhereInput } from '../../prisma/generated/prisma/models'
+import { normalizeTextSearch } from '../utils/normalize'
 import { relevanceScore, searchNameWhere, type MatchMode } from '../utils/search'
 
 // Pure query helpers for the MCP tools: no database access, so they are unit-testable.
@@ -18,10 +19,31 @@ export type DiscountFields = {
 export type RankFields = DiscountFields & {
   id: number
   storeName: SHOPNAME
+  productName: string
   searchName: string
   validFrom: Date
   validUntil: Date
   page: number
+}
+
+// The ProductPrice columns the MCP offer output is built from
+export type OfferRow = DiscountFields & {
+  id: number
+  productName: string
+  storeName: SHOPNAME
+  cardRequired: boolean
+  amount: string | null
+  unit: string | null
+  unitPrice: string | null
+  category: string | null
+  validFrom: Date
+  validUntil: Date
+  moreInfo: string | null
+  localPrice: DecimalLike | null
+  localOriginalPrice: DecimalLike | null
+  localCurrency: string | null
+  exchangeRate: DecimalLike | null
+  translatedName: string | null
 }
 
 // Active = not expired yet (includes leaflets that start later), same rule as productController
@@ -47,6 +69,31 @@ export const discountOf = (p: DiscountFields): number | null => {
   const parsed = Math.round(parseFloat(match[1].replace(',', '.')))
   return parsed >= 0 && parsed <= 100 ? parsed : null
 }
+
+export const toDate = (d: Date) => d.toISOString().slice(0, 10)
+
+// Compact offer shape for the MCP tools: saves tokens, keeps everything needed to compare offers
+export const toMcpOffer = (p: OfferRow) => ({
+  id: p.id,
+  name: p.productName,
+  store: p.storeName,
+  price: Number(p.price),
+  originalPrice: p.originalPrice != null ? Number(p.originalPrice) : null,
+  discountPct: discountOf(p),
+  cardRequired: p.cardRequired,
+  amount: [p.amount, p.unit].filter(Boolean).join(' ') || null,
+  unitPrice: p.unitPrice,
+  category: p.category,
+  validFrom: toDate(p.validFrom),
+  validUntil: toDate(p.validUntil),
+  note: p.moreInfo,
+  // Foreign-currency offers (BIEDRONKA_PL): price stays the EUR conversion, the shop charges localPrice
+  ...(p.localPrice != null && { localPrice: Number(p.localPrice) }),
+  ...(p.localOriginalPrice != null && { localOriginalPrice: Number(p.localOriginalPrice) }),
+  ...(p.localCurrency && { localCurrency: p.localCurrency }),
+  ...(p.exchangeRate != null && { exchangeRate: Number(p.exchangeRate) }),
+  ...(p.translatedName && { translatedName: p.translatedName }),
+})
 
 export const buildWhere = (opts: {
   words?: string[]
@@ -75,7 +122,9 @@ export const buildWhere = (opts: {
 export const dedupeOffers = <T extends RankFields>(rows: T[]): T[] => {
   const seen = new Set<string>()
   return rows.filter((r) => {
-    const key = [r.storeName, r.searchName, Number(r.price), r.validFrom.getTime(), r.validUntil.getTime()].join('|')
+    // The leaflet name, not searchName: that also holds the AI translation, which can differ between hunts
+    const name = normalizeTextSearch(r.productName)
+    const key = [r.storeName, name, Number(r.price), r.validFrom.getTime(), r.validUntil.getTime()].join('|')
     if (seen.has(key)) return false
     seen.add(key)
     return true

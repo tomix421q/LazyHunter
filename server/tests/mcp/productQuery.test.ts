@@ -1,8 +1,17 @@
 import { describe, expect, test } from 'bun:test'
-import { buildWhere, dedupeOffers, discountOf, rankProducts, type RankFields } from '@/mcp/productQuery'
+import {
+  buildWhere,
+  dedupeOffers,
+  discountOf,
+  rankProducts,
+  toMcpOffer,
+  type OfferRow,
+  type RankFields,
+} from '@/mcp/productQuery'
 
 const offer = (over: Partial<RankFields> & { id: number }): RankFields => ({
   storeName: 'LIDL',
+  productName: `Produkt ${over.id}`,
   searchName: `produkt ${over.id}`,
   price: 1,
   originalPrice: null,
@@ -85,18 +94,26 @@ describe('rankProducts', () => {
 describe('dedupeOffers', () => {
   test('merges the same offer stored more than once, keeping the first', () => {
     const rows = [
-      offer({ id: 1, searchName: 'berghoff panvica', price: 19.99, storeName: 'TESCO' }),
-      offer({ id: 2, searchName: 'berghoff panvica', price: '19.99', storeName: 'TESCO' }),
-      offer({ id: 3, searchName: 'berghoff panvica', price: 19.99, storeName: 'LIDL' }),
-      offer({ id: 4, searchName: 'berghoff panvica', price: 17.99, storeName: 'TESCO' }),
+      offer({ id: 1, productName: 'BergHOFF panvica', price: 19.99, storeName: 'TESCO' }),
+      offer({ id: 2, productName: 'Berghoff  panvica', price: '19.99', storeName: 'TESCO' }),
+      offer({ id: 3, productName: 'Berghoff panvica', price: 19.99, storeName: 'LIDL' }),
+      offer({ id: 4, productName: 'Berghoff panvica', price: 17.99, storeName: 'TESCO' }),
     ]
     expect(dedupeOffers(rows).map((r) => r.id)).toEqual([1, 3, 4])
   })
 
+  test('merges a repeated foreign offer even when the AI worded the translation differently', () => {
+    const rows = [
+      offer({ id: 1, productName: 'Masło Extra', searchName: 'maslo extra', storeName: 'BIEDRONKA_PL' }),
+      offer({ id: 2, productName: 'Masło Extra', searchName: 'maslo extra maslo extra cerstve', storeName: 'BIEDRONKA_PL' }),
+    ]
+    expect(dedupeOffers(rows).map((r) => r.id)).toEqual([1])
+  })
+
   test('keeps offers from different leaflets', () => {
     const rows = [
-      offer({ id: 1, searchName: 'maslo' }),
-      offer({ id: 2, searchName: 'maslo', validFrom: new Date('2026-12-02'), validUntil: new Date('2026-12-08') }),
+      offer({ id: 1, productName: 'Maslo' }),
+      offer({ id: 2, productName: 'Maslo', validFrom: new Date('2026-12-02'), validUntil: new Date('2026-12-08') }),
     ]
     expect(dedupeOffers(rows)).toHaveLength(2)
   })
@@ -122,5 +139,81 @@ describe('buildWhere', () => {
     const where = buildWhere({ validOn: '2026-12-01' })
     expect(where.validFrom).toEqual({ lte: new Date('2026-12-01T23:59:59') })
     expect(where.validUntil).toEqual({ gte: new Date('2026-12-01T00:00:00') })
+  })
+})
+
+describe('toMcpOffer', () => {
+  const row = (over: Partial<OfferRow> = {}): OfferRow => ({
+    id: 7,
+    productName: 'Maslo 82 %',
+    storeName: 'LIDL',
+    price: '1.99',
+    originalPrice: '2.49',
+    discountPercentage: null,
+    cardRequired: false,
+    amount: '250',
+    unit: 'g',
+    unitPrice: '7,96 €/kg',
+    category: 'MLIECNE_VYROBKY',
+    validFrom: new Date('2026-12-07T00:00:00Z'),
+    validUntil: new Date('2026-12-13T00:00:00Z'),
+    moreInfo: null,
+    localPrice: null,
+    localOriginalPrice: null,
+    localCurrency: null,
+    exchangeRate: null,
+    translatedName: null,
+    ...over,
+  })
+
+  test('maps an EUR offer without local fields', () => {
+    expect(toMcpOffer(row())).toEqual({
+      id: 7,
+      name: 'Maslo 82 %',
+      store: 'LIDL',
+      price: 1.99,
+      originalPrice: 2.49,
+      discountPct: 20,
+      cardRequired: false,
+      amount: '250 g',
+      unitPrice: '7,96 €/kg',
+      category: 'MLIECNE_VYROBKY',
+      validFrom: '2026-12-07',
+      validUntil: '2026-12-13',
+      note: null,
+    })
+  })
+
+  test('adds the local price, currency, rate and translation when filled', () => {
+    const offer = toMcpOffer(
+      row({
+        productName: 'Masło Ekstra',
+        storeName: 'BIEDRONKA_PL',
+        price: '2.25',
+        originalPrice: '2.92',
+        localPrice: '9.99',
+        localOriginalPrice: '12.99',
+        localCurrency: 'PLN',
+        exchangeRate: '4.4490',
+        translatedName: 'Maslo extra',
+      }),
+    )
+    expect(offer).toMatchObject({
+      name: 'Masło Ekstra',
+      price: 2.25,
+      originalPrice: 2.92,
+      localPrice: 9.99,
+      localOriginalPrice: 12.99,
+      localCurrency: 'PLN',
+      exchangeRate: 4.449,
+      translatedName: 'Maslo extra',
+    })
+  })
+
+  test('omits only the local fields that are empty', () => {
+    const offer = toMcpOffer(row({ localPrice: '9.99', localCurrency: 'PLN', exchangeRate: '4.449', translatedName: '' }))
+    expect(offer).toMatchObject({ localPrice: 9.99, localCurrency: 'PLN', exchangeRate: 4.449 })
+    expect(offer).not.toHaveProperty('localOriginalPrice')
+    expect(offer).not.toHaveProperty('translatedName')
   })
 })
