@@ -85,7 +85,7 @@
 				aria-label={link.label}
 				title={link.label}
 				aria-current={active ? 'page' : undefined}
-				class={`relative size-11 ${active ? 'after:absolute after:bottom-0 after:h-0.5 after:w-5 after:rounded-full after:bg-primary' : ''}`}
+				class={`relative size-11 ${active ? 'after:absolute after:bottom-0 after:left-1/2 after:h-0.5 after:w-7 after:-translate-x-1/2 after:rounded-full after:bg-primary' : ''}`}
 			>
 				<!-- color on the icon itself: the base `* { text-foreground }` rule stops it inheriting -->
 				<link.icon class={`size-7 stroke-[2.5] ${active || link.signedIn ? 'stroke-primary' : ''}`} />
