@@ -57,47 +57,56 @@
 			/>
 
 			<span class="min-w-0 flex-1">
+				<!-- Spans the name and price columns so the countdown is not cut off; on a very narrow
+				     screen the countdown wraps to its own line instead of being truncated -->
 				<span
-					class="block truncate text-[10px] font-bold tracking-tight text-muted-foreground sm:text-[11px]"
+					class="flex flex-wrap items-center gap-x-1 text-[10px] font-bold tracking-tight text-muted-foreground sm:text-[11px]"
 				>
-					<span class="tracking-wider text-chart-1">{storeLabel(item.storeName)}</span>
-					{#if country}
-						<Badge variant="outline" class="h-4 px-1 text-[9px]">{country}</Badge>
-					{/if}
-					<span class="text-chart-1">·</span>
-					<span class="text-destructive uppercase"
+					<span class="flex min-w-0 items-center gap-1">
+						<span class="truncate tracking-wider text-chart-1">{storeLabel(item.storeName)}</span>
+						{#if country}
+							<Badge variant="outline" class="h-4 shrink-0 px-1 text-[9px]">{country}</Badge>
+						{/if}
+						<span class="text-chart-1">·</span>
+					</span>
+					<span class="whitespace-nowrap text-destructive uppercase"
 						>{offerCountdown(item.validFrom, item.validUntil)}</span
 					>
 				</span>
-				<span
-					class="line-clamp-2 text-sm leading-5 font-extrabold text-chart-3 sm:text-base"
-					title={item.productName}
-				>
-					{item.productName}
-				</span>
-				{#if item.unit || item.amount !== null}
-					<span class="block truncate text-xs text-muted-foreground">
-						{item.unit ?? ''}{#if item.amount !== null}/{item.amount}ks{/if}
-					</span>
-				{/if}
-			</span>
 
-			<span class="shrink-0 text-right">
-				<!-- EUR of a złoty offer is an approximate conversion; the złoty price is in the details -->
-				<span class="block text-lg leading-6 font-extrabold text-destructive sm:text-xl">
-					{#if localPriceText}<span class="font-normal">&asymp;</span>{/if}{item.price}<span
-						class="font-normal">&euro;</span
-					>
-				</span>
-				<span class="block text-xs">
-					{#if item.discountPercentage}
-						<span class="font-extrabold">{item.discountPercentage}</span>
-					{/if}
-					{#if item.originalPrice}
-						<span class="ml-1 line-through decoration-destructive decoration-[1.5px]"
-							>{#if localPriceText}&asymp;{/if}{item.originalPrice}</span
+				<span class="flex items-center gap-2 sm:gap-3">
+					<span class="min-w-0 flex-1">
+						<span
+							class="line-clamp-2 text-sm leading-5 font-extrabold text-chart-3 sm:text-base"
+							title={item.productName}
 						>
-					{/if}
+							{item.productName}
+						</span>
+						{#if item.unit || item.amount !== null}
+							<span class="block truncate text-xs text-muted-foreground">
+								{item.unit ?? ''}{#if item.amount !== null}/{item.amount}ks{/if}
+							</span>
+						{/if}
+					</span>
+
+					<span class="shrink-0 text-right">
+						<!-- EUR of a złoty offer is an approximate conversion; the złoty price is in the details -->
+						<span class="block text-lg leading-6 font-extrabold text-destructive sm:text-xl">
+							{#if localPriceText}<span class="font-normal">&asymp;</span>{/if}{item.price}<span
+								class="font-normal">&euro;</span
+							>
+						</span>
+						<span class="block text-xs">
+							{#if item.discountPercentage}
+								<span class="font-extrabold">{item.discountPercentage}</span>
+							{/if}
+							{#if item.originalPrice}
+								<span class="ml-1 line-through decoration-destructive decoration-[1.5px]"
+									>{#if localPriceText}&asymp;{/if}{item.originalPrice}</span
+								>
+							{/if}
+						</span>
+					</span>
 				</span>
 			</span>
 
