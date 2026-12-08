@@ -4,7 +4,6 @@
 	import { enhance } from '$app/forms';
 	import { Loader, toast } from 'svelte-sonner';
 	import { PUBLIC_API_URL } from '$env/static/public';
-	import { fly } from 'svelte/transition';
 	import { Badge } from '$lib/components/ui/badge';
 	import { storeCountry, storeLabel } from '$lib/utils/stores';
 	import { formatLocalPrice } from '$lib/utils/localPrice';
@@ -64,7 +63,6 @@
 </script>
 
 <article
-	transition:fly={{ x: 0, duration: 800 }}
 	class={`cardNormalize overflow-hidden p-5 lg:w-2xl lg:min-w-2xl ${product.productPriceId ?? 'border-destructive bg-destructive/30'}`}
 >
 	<!-- Remove item -->
