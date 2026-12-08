@@ -9,13 +9,16 @@
 	let actualPathName = $derived(page.url.pathname);
 
 	// Mobile: icon links instead of a menu; the logo leads home. `section` marks every page
-	// that belongs to the link, e.g. a single shop under "Obchody".
+	// that belongs to the link, e.g. a single shop under "Obchody". `line` sizes the current-page
+	// line: under the whole icon, or for UserCheck (figure left, tick right) under the figure only,
+	// which sits 3.5px left of the icon's center, so the line looks straight.
+	const lineUnderIcon = 'after:w-7';
 	let mobileLinks = $derived([
-		{ href: '/allshops/all', section: '/allshops', label: 'Obchody', icon: Store, signedIn: false },
-		{ href: '/lists', section: '/lists', label: 'Nákupný zoznam', icon: ShoppingBasket, signedIn: false },
+		{ href: '/allshops/all', section: '/allshops', label: 'Obchody', icon: Store, signedIn: false, line: lineUnderIcon },
+		{ href: '/lists', section: '/lists', label: 'Nákupný zoznam', icon: ShoppingBasket, signedIn: false, line: lineUnderIcon },
 		$session.data?.user
-			? { href: '/user', section: '/user', label: 'Prihlásený používateľ', icon: UserCheck, signedIn: true }
-			: { href: '/user', section: '/user', label: 'Používateľ', icon: User, signedIn: false }
+			? { href: '/user', section: '/user', label: 'Prihlásený používateľ', icon: UserCheck, signedIn: true, line: 'after:w-5 after:-ml-[3.5px]' }
+			: { href: '/user', section: '/user', label: 'Používateľ', icon: User, signedIn: false, line: lineUnderIcon }
 	]);
 
 	const isInSection = (section: string) =>
@@ -85,7 +88,7 @@
 				aria-label={link.label}
 				title={link.label}
 				aria-current={active ? 'page' : undefined}
-				class={`relative size-11 ${active ? 'after:absolute after:bottom-0 after:left-1/2 after:h-0.5 after:w-7 after:-translate-x-1/2 after:rounded-full after:bg-primary' : ''}`}
+				class={`relative size-11 ${active ? `after:absolute after:bottom-0 after:left-1/2 after:h-0.5 after:-translate-x-1/2 after:rounded-full after:bg-primary ${link.line}` : ''}`}
 			>
 				<!-- color on the icon itself: the base `* { text-foreground }` rule stops it inheriting -->
 				<link.icon class={`size-7 stroke-[2.5] ${active || link.signedIn ? 'stroke-primary' : ''}`} />
