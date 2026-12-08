@@ -51,7 +51,7 @@ Len sémantické tokeny (`bg-card`, `text-primary`…), nikdy nie natvrdo zapís
 - Základné prvky zo shadcn v `$lib/components/ui/` (button, button-group, input, dialog, sheet, popover, command, tooltip, badge, separator, sonner). Needitovať.
 - `atoms/`: `TapTooltip` (tooltip na hover aj ťuknutie), `CategoryIcon`.
 - `molecules/`: `Navbar`, `Header`, `Categories` + `CategorySheet` + `CategoryTile`, `ProductViewToggle` a `StoreFilter` (prepínače nad `ButtonGroup`), `Pagination`, `AddToListButton`, `Login`, `Profile`, `SEO`.
-- `organism/`: `CardProduct` a `ProductRow` (karta a riadok ponuky), `ListProductCard` + `ListProducts` (nákupný zoznam), `LandingChoice` (výber obchodu a vyhľadávanie).
+- `organism/`: `CardProduct` a `ProductRow` (karta a riadok ponuky; riadok sa ťuknutím rozbalí na detaily karty, v rozbalení je aj preklad a cena v zł, preto riadok nemá tooltipy), `ListProductCard` + `ListProducts` (nákupný zoznam), `LandingChoice` (výber obchodu a vyhľadávanie).
 - Ikony len `@lucide/svelte`.
 - **Mobilná navigácia:** tri ikony (Obchody, Nákupný zoznam, Používateľ) bez pozadia, 28 px (`size-7 stroke-[2.5]`) v 44 px tlačidle. Aktívna ikona je zelená s krátkou zelenou čiarkou pod ňou; prihlásený používateľ má zelenú ikonu stále. Domov je logo. Sklenená pilulka okolo ikon bola vyskúšaná a zamietnutá (príliš ťažká vedľa loga).
 - **Farba ikon:** pravidlo `* { text-foreground }` v `layout.css` dáva farbu aj samotnému `svg`, takže ikona farbu z rodiča nezdedí. Farbu daj priamo ikone (`stroke-primary`), nie tlačidlu (`text-primary`).
