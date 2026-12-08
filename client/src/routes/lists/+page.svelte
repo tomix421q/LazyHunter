@@ -66,12 +66,13 @@
 
 	<section>
 		{#if shownItems.length > 0}
-			<div class="mx-auto mb-4 flex max-w-7xl flex-wrap items-center gap-2 px-2">
+			<!-- total on its own row, so a long row of shops scrolls instead of pushing it away -->
+			<div class="mx-auto mb-4 flex max-w-7xl flex-col items-center gap-2 px-2">
 				<!-- a filter with one shop would only repeat the list -->
 				{#if stores.length > 1}
 					<StoreFilter {stores} selected={selectedStore} onchange={selectStore} />
 				{/if}
-				<p class="ml-auto text-sm text-muted-foreground">
+				<p class="text-sm text-muted-foreground">
 					Spolu <span class="font-bold text-foreground">{formatListTotal(shownItems)}</span>
 				</p>
 			</div>

@@ -25,3 +25,4 @@ Nákupný zoznam má položky zo všetkých obchodov spolu. Keď nakupujúci pr�
 | --- | --- | --- |
 | 2026-12-08 | – | filter podľa obchodu na `/lists` (`?store=`), súčet cien, stránka zoznamu na `$derived` bez `$effect` a `any` |
 | 2026-12-08 | – | bez animácie `fly` (800 ms) na karte položky: zmazanie aj prepnutie filtra sú hneď |
+| 2026-12-08 | – | filter vycentrovaný, súčet na vlastnom riadku pod ním, aby ho dlhý rad obchodov nevytlačil |
