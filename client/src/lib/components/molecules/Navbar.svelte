@@ -74,7 +74,8 @@
 
 	<!--  -->
 	<!-- MOBILE -->
-	<nav aria-label="Hlavná navigácia" class="flex items-center gap-1 lg:hidden">
+	<!-- 44px buttons keep the tap area; the active page gets a short line under its icon -->
+	<nav aria-label="Hlavná navigácia" class="mr-2 flex items-center gap-1 self-center lg:hidden">
 		{#each mobileLinks as link (link.href)}
 			{@const active = isInSection(link.section)}
 			<Button
@@ -84,9 +85,10 @@
 				aria-label={link.label}
 				title={link.label}
 				aria-current={active ? 'page' : undefined}
-				class={`size-12 ${active ? glow_active : ''}`}
+				class={`relative size-11 ${active ? 'after:absolute after:bottom-0 after:h-0.5 after:w-5 after:rounded-full after:bg-primary' : ''}`}
 			>
-				<link.icon class={`size-8 stroke-3 ${active || link.signedIn ? 'stroke-primary' : ''}`} />
+				<!-- color on the icon itself: the base `* { text-foreground }` rule stops it inheriting -->
+				<link.icon class={`size-7 stroke-[2.5] ${active || link.signedIn ? 'stroke-primary' : ''}`} />
 			</Button>
 		{/each}
 	</nav>
