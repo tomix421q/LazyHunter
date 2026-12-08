@@ -1,43 +1,46 @@
 <script lang="ts">
 	import ButtonGroup from '$lib/components/ui/button-group/button-group.svelte';
 	import Button from '$lib/components/ui/button/button.svelte';
+	import { goto } from '$app/navigation';
+	import { page } from '$app/state';
 	import type { PageProps } from './$types';
 	import ListProducts from '$lib/components/organism/ListProducts.svelte';
+	import StoreFilter from '$lib/components/molecules/StoreFilter.svelte';
 	import type { ListType } from '$lib/utils/types';
+	import type { StoreName } from '$lib/utils/stores';
+	import {
+		filterByStore,
+		formatListTotal,
+		parseStoreFilter,
+		storeCounts,
+		type UserListItem
+	} from '$lib/utils/listStores';
+
+	type UserList = { type: ListType; items: UserListItem[] };
 
 	let { data }: PageProps = $props();
-	let listData = $derived(data.lists);
+
+	// `/api/list/all` is untyped in the API schema, so the shape is stated here once
+	let lists = $derived(data.lists.ok ? (data.lists.data as unknown as UserList[]) : []);
 
 	let currentList = $state<ListType>('shoppingList');
-	let displayShoppingL = $state<any | undefined>();
-	let displayPersonL = $state<any | undefined>();
-	let displayAiL = $state<any | undefined>();
+	let items = $derived(lists.find((list) => list.type === currentList)?.items ?? []);
 
-	const selectedList = (selectedList: ListType) => {
-		currentList = selectedList;
-		setDisplayData();
-	};
+	let stores = $derived(storeCounts(items));
+	let selectedStore = $derived(
+		parseStoreFilter(
+			page.url.searchParams.get('store'),
+			stores.map(({ store }) => store)
+		)
+	);
+	let shownItems = $derived(filterByStore(items, selectedStore));
 
-	function setDisplayData() {
-		listData.ok &&
-			listData.data?.forEach((lists: any) => {
-				if (lists.type === ('shoppingList' as ListType)) {
-					displayShoppingL = lists;
-				}
-				if (lists.type === ('customList' as ListType)) {
-					displayPersonL = lists;
-				}
-				if (lists.type === ('aiList' as ListType)) {
-					displayAiL = lists;
-				}
-			});
+	function selectStore(store: StoreName | null) {
+		const url = new URL(page.url);
+		if (store) url.searchParams.set('store', store);
+		else url.searchParams.delete('store');
+		goto(url, { replaceState: true, noScroll: true, keepFocus: true });
 	}
-
-	$effect(() => {
-		setDisplayData();
-	});
-
-	// $inspect('');
 </script>
 
 <main class="flex min-h-screen flex-col">
@@ -45,31 +48,35 @@
 		class="mx-auto mb-12 shadow-2xl drop-shadow-2xl *:border-1 *:border-black/10 *:text-lg *:font-semibold *:tracking-wider max-sm:*:px-2! max-sm:*:text-xs"
 	>
 		<!-- <Button
-			onclick={() => selectedList('shoppingList')}
+			onclick={() => (currentList = 'shoppingList')}
 			size={`lg`}
 			variant={currentList === 'shoppingList' ? 'default' : 'secondary'}>Položky v akcii</Button
 		> -->
 		<!-- <Button
-			onclick={() => selectedList('customList')}
+			onclick={() => (currentList = 'customList')}
 			size="lg"
 			variant={currentList === 'customList' ? 'default' : 'secondary'}>Môj zoznam</Button
 		>
 		<Button
-			onclick={() => selectedList('aiList')}
+			onclick={() => (currentList = 'aiList')}
 			size="lg"
 			variant={currentList === 'aiList' ? 'default' : 'secondary'}>AI Asistent</Button
 		> -->
 	</ButtonGroup>
 
 	<section>
-		<!-- <p>{currentList}</p> -->
-
-		{#if currentList === 'shoppingList'}
-			<ListProducts list={displayShoppingL} />
-		{:else if currentList === 'customList'}
-			<ListProducts list={displayPersonL} />
-		{:else if currentList === 'aiList'}
-			<ListProducts list={displayAiL} />
+		{#if shownItems.length > 0}
+			<div class="mx-auto mb-4 flex max-w-7xl flex-wrap items-center gap-2 px-2">
+				<!-- a filter with one shop would only repeat the list -->
+				{#if stores.length > 1}
+					<StoreFilter {stores} selected={selectedStore} onchange={selectStore} />
+				{/if}
+				<p class="ml-auto text-sm text-muted-foreground">
+					Spolu <span class="font-bold text-foreground">{formatListTotal(shownItems)}</span>
+				</p>
+			</div>
 		{/if}
+
+		<ListProducts items={shownItems} />
 	</section>
 </main>
